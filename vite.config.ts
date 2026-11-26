@@ -226,15 +226,15 @@ export default defineConfig({
       shared: {
         vue: {
           singleton: true,
-          requiredVersion: '3.5.44',
+          requiredVersion: '3.5.46',
         },
         quasar: {
           singleton: true,
-          requiredVersion: '2.35.2',
+          requiredVersion: '2.35.6',
         },
         axios: {
           singleton: true,
-          requiredVersion: '1.21.0',
+          requiredVersion: '1.21.1',
         },
         '@linagora/lin-pulsar-core': {
           singleton: true,
@@ -242,11 +242,11 @@ export default defineConfig({
         },
         'vue-router': {
           singleton: true,
-          requiredVersion: '5.4.0',
+          requiredVersion: '5.5.1',
         },
         'vue-i18n': {
           singleton: true,
-          requiredVersion: '11.4.16',
+          requiredVersion: '11.4.23',
         },
         pinia: {
           singleton: true,
@@ -254,7 +254,7 @@ export default defineConfig({
         },
         '@vueuse/core': {
           singleton: true,
-          requiredVersion: '15.0.0',
+          requiredVersion: '15.1.0',
         },
         '@superset-ui/embedded-sdk': {
           singleton: true,
