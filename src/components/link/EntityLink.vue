@@ -27,19 +27,19 @@
 <template>
   <!-- v8 ignore start -->
   <router-link
-    v-if="areDependenciesSatisfied"
+    v-if="areDependenciesSatisfied && targetRoute"
     class="entity-link"
     data-cy="entity-link"
     :to="targetRoute"
   >
-    {{ t('title', entity ?? {}) }}
+    <slot>{{ t('title', entity ?? {}) }}</slot>
   </router-link>
   <span
     v-else
     class="entity-link entity-link--unresolved"
     data-cy="entity-link_unresolved"
   >
-    {{ t('title', entity ?? {}) }}
+    <slot>{{ t('title', entity ?? {}) }}</slot>
   </span>
   <!-- v8 ignore stop -->
 </template>
@@ -73,11 +73,24 @@ const {
 );
 
 /**
+ * Absolute path of the application: a single slash, not followed by a slash or a backslash. A
+ * destination starting with two slashes or backslashes is read by the browser as another site, and
+ * a relative one is resolved by the router against the current route, which can also reach one.
+ */
+const APP_PATH = /^\/(?![/\\])/;
+
+/**
  * Route the link targets, rendered from the `to` template with the entity. Bound as a router
  * link so that a click navigates in the single-page application, while the browser keeps its
- * link controls, such as opening the route in a new tab.
+ * link controls, such as opening the route in a new tab. Only an absolute path of the application
+ * renders a link: an empty destination, which would point to the current route, a relative one or
+ * one pointing to another site renders the label as plain text.
  */
-const targetRoute = computed(() => renderedRoute.value.trim());
+const targetRoute = computed(() => {
+  // Browsers drop tabs and line breaks from URLs, so `/\t/site` would also open another site.
+  const route = renderedRoute.value.replace(/[\t\n\r]/g, '').trim();
+  return APP_PATH.test(route) ? route : '';
+});
 </script>
 
 <style scoped></style>
