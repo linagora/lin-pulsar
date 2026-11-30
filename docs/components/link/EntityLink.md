@@ -68,8 +68,29 @@ segments as well as in query strings, for example `/accounts/{{ entity.id | urle
   destination in a new tab
 - While a `routeDependencies` path holds no value, the label is rendered as a plain `span`
   (`data-cy="entity-link_unresolved"`) instead of a link; `0` and `false` count as values
-- The label is the `title` translation, resolved with the entity attributes as interpolation
-  context
+- Only a destination starting with a single slash (an absolute path of the application, e.g.
+  `/accounts/123`) renders a link. Any other one is also rendered as a plain `span`: an empty
+  destination, which would point to the current route, a relative one (e.g. `accounts/123` or
+  `\example.com`), which the router resolves against the current route, and one starting with two
+  slashes or backslashes (e.g. `//example.com`), which the browser reads as another site. Start the
+  template with a literal `/`
+- The label is the default slot when one is given, otherwise the `title` translation, resolved with
+  the entity attributes as interpolation context
+
+---
+
+## **🧩 Slots**
+
+### Default slot
+
+Replaces the translated `title` label, in the link as well as in the unresolved label. Used by
+[InformationCard](../card/InformationCard.md#links) to render its value as the link label.
+
+```vue
+<EntityLink :entity="account" to="/accounts/{{ entity.managerId | urlencode }}">
+  {{ account.manager }}
+</EntityLink>
+```
 
 ---
 
