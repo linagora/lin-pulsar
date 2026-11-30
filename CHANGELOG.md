@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.3.10](https://github.com/linagora/lin-pulsar/compare/v0.3.9...v0.3.10) (2026-11-30)
+
+
+### Features
+
+* add LifecycleBannersCard component ([53511f1](https://github.com/linagora/lin-pulsar/commit/53511f1c5fd872d3aaaa1c9a5ff3020f2618c7cc))
+* add LifecyclePanel component ([ff095aa](https://github.com/linagora/lin-pulsar/commit/ff095aa4c468bde930a600a3e0fd682b64641eaa))
+
 ### [0.3.9](https://github.com/linagora/lin-pulsar/compare/v0.3.8...v0.3.9) (2026-11-27)
 
 
