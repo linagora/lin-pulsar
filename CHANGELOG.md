@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.3.12](https://github.com/linagora/lin-pulsar/compare/v0.3.11...v0.3.12) (2026-11-30)
+
+
+### Features
+
+* add the grouped dynamic list field ([2c0c00c](https://github.com/linagora/lin-pulsar/commit/2c0c00c522fcd756c5208ce3a7ed2461c40c56e9))
+* load the first page of the dynamic list when it is opened ([948648a](https://github.com/linagora/lin-pulsar/commit/948648a51e9171ad8a80362cb43dbd1dc88ba2d8))
+* render the dynamic list templates with an extra context ([6919205](https://github.com/linagora/lin-pulsar/commit/69192051bd0663e0ee4f1182b380c2da8b903588))
+* select several options in the dynamic list field ([d7491da](https://github.com/linagora/lin-pulsar/commit/d7491dae48be3a70b68253b654b6c54eb1c721f2))
+
+
+### Bug Fixes
+
+* emit back as numbers the numeric values of the dynamic list ([59cf8ba](https://github.com/linagora/lin-pulsar/commit/59cf8ba330d9fd8dfeba438f77dc64f05698ba63))
+
 ### [0.3.11](https://github.com/linagora/lin-pulsar/compare/v0.3.10...v0.3.11) (2026-11-30)
 
 ### [0.3.10](https://github.com/linagora/lin-pulsar/compare/v0.3.9...v0.3.10) (2026-11-30)
