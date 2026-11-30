@@ -30,6 +30,7 @@
     v-model="localValue"
     :data-cy="`field_${definition.name}`"
     class="entity-attribute-dynamic-list-field"
+    :use-chips="isMultiple"
     v-bind="uiProps.select"
     :disable="isDisabled"
     :label="translateOrDefault('', 'label')"
@@ -41,6 +42,7 @@
     option-value="value"
     emit-value
     map-options
+    :multiple="isMultiple"
     :rules="rules"
     :loading="isLoading"
     @virtual-scroll="onVirtualScroll"
@@ -161,12 +163,61 @@ function toOptionValue(value: unknown): unknown {
   return typeof value === 'number' ? String(value) : (value ?? null);
 }
 
+/** Whether several options can be selected, the value then being an array of option values. */
+const isMultiple = computed(() =>
+  Boolean(props.definition.inputSettings?.multiple)
+);
+
+/**
+ * Reads a value of the entity as the value of the select: an array of option values with `multiple`, an empty array
+ * when unset, a single option value otherwise.
+ * @param value - The value of the entity.
+ * @returns The value of the select.
+ */
+function toFieldValue(value: unknown): unknown {
+  if (!isMultiple.value) {
+    return toOptionValue(value);
+  }
+  if (value == null) {
+    return [];
+  }
+  return (Array.isArray(value) ? value : [value]).map(toOptionValue);
+}
+
+/**
+ * Lists the option values held by a value of the select, whether it is single or multiple.
+ * @param value - The value of the select.
+ * @returns The option values, empty when nothing is selected.
+ */
+function toValueList(value: unknown): unknown[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  return value == null ? [] : [value];
+}
+
+/**
+ * Tells whether two values of the select hold the same option values, in the same order.
+ * @param value - A value of the select.
+ * @param other - Another value of the select.
+ * @returns True when they hold the same option values.
+ */
+function isSameValue(value: unknown, other: unknown): boolean {
+  const values = toValueList(value);
+  const others = toValueList(other);
+
+  return (
+    values.length === others.length &&
+    values.every((item, index) => item === others[index])
+  );
+}
+
 const localValue = ref(
-  toOptionValue(getNestedValue(props.entity, props.definition.name))
+  toFieldValue(getNestedValue(props.entity, props.definition.name))
 );
 /**
- * The value the entity holds from outside the field, as opposed to one picked in it: its option is
- * never disabled, so the user can always come back to it after choosing another one.
+ * The value the entity holds from outside the field, as opposed to one picked in it: its options are
+ * never disabled, so the user can always come back to them after choosing others.
  */
 let presetValue = localValue.value;
 
@@ -238,10 +289,10 @@ const isDisabled = computed(
 watch(
   () => getNestedValue(props.entity, props.definition.name),
   (newValue) => {
-    const value = toOptionValue(newValue);
+    const value = toFieldValue(newValue);
     // A selection made here comes back through the parent already equal to `localValue`: only a
     // value set from outside, such as the entity once loaded, becomes the preset.
-    if (value !== localValue.value) {
+    if (!isSameValue(value, localValue.value)) {
       presetValue = value;
     }
     localValue.value = value;
@@ -258,7 +309,7 @@ watch(
     cancelFetch();
     if (requestedRoute !== null) {
       clearSelection();
-      presetValue = null;
+      presetValue = toFieldValue(null);
       loadedElements = [];
       allOptions.value = [];
     }
@@ -299,12 +350,12 @@ function isStale(pagedFetch: PagedFetch): boolean {
   return pagedFetch !== currentFetch;
 }
 
-/** Drops the selected value and the entity's, since it belongs to a route that no longer applies. */
+/** Drops the selected values and the entity's, since they belong to a route that no longer applies. */
 function clearSelection() {
-  if (localValue.value === null) {
+  if (toValueList(localValue.value).length === 0) {
     return;
   }
-  localValue.value = null;
+  localValue.value = toFieldValue(null);
   updateValue();
 }
 
@@ -429,9 +480,13 @@ function toOption(element: DynamicListElement): DynamicListElement {
 
   if (optionDisabled) {
     // A template renders to a string: only the literal `true` disables, anything else keeps the
-    // option selectable. The preset option is exempt, so it can always be picked again.
+    // option selectable. The preset options are exempt, so they can always be picked again, and so
+    // are the selected ones with `multiple`, whose chip Quasar would no longer let the user remove.
     option.disable =
-      option.value !== presetValue &&
+      !toValueList(presetValue).includes(option.value) &&
+      !(
+        isMultiple.value && toValueList(localValue.value).includes(option.value)
+      ) &&
       renderString(optionDisabled, context).trim() === 'true';
   }
 
@@ -439,45 +494,36 @@ function toOption(element: DynamicListElement): DynamicListElement {
 }
 
 /**
- * Ensures the entity's preset value is represented in the options list.
- * If the value is not found among loaded options, a placeholder entry is
+ * Ensures every selected value is represented in the options list.
+ * For each value not found among loaded options, a placeholder entry is
  * prepended so that q-select can display the value instead of showing
  * an empty or raw string.
  */
 function ensurePresetValueInOptions() {
-  if (localValue.value == null) {
-    return;
-  }
-  const found = allOptions.value.some(
-    (option) => option.value === localValue.value
-  );
-  if (!found) {
-    allOptions.value.unshift({
-      label: String(localValue.value),
-      value: String(localValue.value),
-    });
+  for (const value of toValueList(localValue.value)) {
+    const found = allOptions.value.some((option) => option.value === value);
+    if (!found) {
+      allOptions.value.unshift({ label: String(value), value: String(value) });
+    }
   }
 }
 
 /**
- * Removes the placeholder entry once the real option has been loaded.
+ * Removes the placeholder entries once their real options have been loaded.
  * A placeholder is identified as a duplicate entry where label equals value.
  */
 function removePlaceholderIfResolved() {
-  if (localValue.value == null) {
-    return;
-  }
-  const matchingEntries = allOptions.value.filter(
-    (option) => option.value === localValue.value
-  );
-  if (matchingEntries.length > 1) {
-    const placeholderIndex = allOptions.value.findIndex(
-      (option) =>
-        option.value === localValue.value &&
-        option.label === String(localValue.value)
+  for (const value of toValueList(localValue.value)) {
+    const matchingEntries = allOptions.value.filter(
+      (option) => option.value === value
     );
-    if (placeholderIndex !== -1) {
-      allOptions.value.splice(placeholderIndex, 1);
+    if (matchingEntries.length > 1) {
+      const placeholderIndex = allOptions.value.findIndex(
+        (option) => option.value === value && option.label === String(value)
+      );
+      if (placeholderIndex !== -1) {
+        allOptions.value.splice(placeholderIndex, 1);
+      }
     }
   }
 }
