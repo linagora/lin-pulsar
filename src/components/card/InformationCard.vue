@@ -81,7 +81,6 @@
             :entity="entity"
             :to="to ?? ''"
             :route-dependencies="routeDependencies"
-            :ui-namespace="localUiNamespace"
           >
             {{ displayValue }}
           </entity-link>

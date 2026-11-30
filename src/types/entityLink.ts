@@ -29,7 +29,16 @@ import type { CommonComponentProps } from './common';
 /**
  * Props of the `EntityLink` component.
  */
-export interface EntityLinkProps extends CommonComponentProps {
+export interface EntityLinkProps extends Omit<
+  CommonComponentProps,
+  'uiNamespace'
+> {
+  /**
+   * UI design namespace, injected by the hosting zone and declared so that it does not fall
+   * through as an HTML attribute; optional, since the component holds no Quasar element.
+   */
+  uiNamespace?: string;
+
   /**
    * Module instance identifier, used as i18n scope fallback.
    */
