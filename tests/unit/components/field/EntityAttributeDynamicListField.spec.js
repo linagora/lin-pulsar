@@ -1943,6 +1943,7 @@ describe('Test component: EntityAttributeDynamicListField', () => {
         { label: 'Other', value: 'other', disable: true },
       ]);
     });
+
     it('should never disable a selected option, so that its chip can still be removed', async () => {
       mountingOptions.props.definition.inputSettings.optionDisabled =
         '{{ entity.locked }}';
@@ -2148,6 +2149,201 @@ describe('Test component: EntityAttributeDynamicListField', () => {
         expect.anything(),
         expect.anything()
       );
+    });
+  });
+
+  describe('Test setting: loadOnOpen', () => {
+    beforeEach(() => {
+      mountingOptions.props.definition.inputSettings.loadOnOpen = true;
+    });
+
+    it('should not request anything until the list is opened', async () => {
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await nextTick();
+      await nextTick();
+
+      expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+      expect(wrapper.vm.allOptions).toEqual([]);
+    });
+
+    it('should load at once a list holding preset values, so that they show their labels', async () => {
+      mountingOptions.props.definition.inputSettings.multiple = true;
+      mountingOptions.props.entity.type = ['value1', 'value9'];
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.allOptions).toEqual([
+        { label: 'value9', value: 'value9' },
+        ...mockPage.content,
+      ]);
+    });
+
+    it('should load the first page when the list is opened', async () => {
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await nextTick();
+
+      await wrapper.vm.onPopupShow();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+      expect(mockGetDynamicListPage).toHaveBeenCalledWith(
+        '/api/types',
+        { page: 0, size: 10 },
+        expect.anything()
+      );
+      expect(wrapper.vm.allOptions).toEqual(mockPage.content);
+    });
+
+    it('should not load the first page again when the list is opened again', async () => {
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await nextTick();
+
+      await wrapper.vm.onPopupShow();
+      await wrapper.vm.onPopupShow();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('should load at once a route changed after the list was opened', async () => {
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.name }}';
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await nextTick();
+      await wrapper.vm.onPopupShow();
+
+      await wrapper.setProps({ entity: { name: 'other' } });
+      await nextTick();
+
+      expect(mockGetDynamicListPage).toHaveBeenLastCalledWith(
+        '/api/other',
+        { page: 0, size: 10 },
+        expect.anything()
+      );
+    });
+
+    it('should not load anything when opened while a dependency is empty', async () => {
+      mountingOptions.props.definition.inputSettings.routeDependencies = [
+        'entity.organizationId',
+      ];
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await nextTick();
+
+      await wrapper.vm.onPopupShow();
+
+      expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+    });
+
+    it('should say that a loaded list is empty when it has a noOption translation', async () => {
+      mockTranslateOrDefault.mockImplementation((defaultValue, key) =>
+        key === 'noOption' ? 'No role for this team' : defaultValue
+      );
+      mockGetDynamicListPage.mockResolvedValue({
+        ...mockPage,
+        content: [],
+        last: true,
+      });
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.vm.onPopupShow();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.allOptions).toEqual([]);
+      expect(wrapper.vm.noOptionText).toEqual('No role for this team');
+    });
+
+    it('should load at once a disabled list holding preset values', async () => {
+      mountingOptions.props.definition.inputSettings.disable = true;
+      mountingOptions.props.entity.type = 'value2';
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.allOptions).toEqual(mockPage.content);
+    });
+
+    it('should load a list once its preset values arrive, such as an entity loaded after the form', async () => {
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({
+        entity: { ...mountingOptions.props.entity, type: 'value2' },
+      });
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.allOptions).toEqual(mockPage.content);
+    });
+
+    it('should not load the previous route when a value arrives while a dependency is empty', async () => {
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.organizationId }}/types';
+      mountingOptions.props.definition.inputSettings.routeDependencies = [
+        'entity.organizationId',
+      ];
+      mountingOptions.props.entity.organizationId = 'ORG_1';
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({
+        entity: { ...mountingOptions.props.entity, organizationId: '' },
+      });
+      await wrapper.setProps({
+        entity: {
+          ...mountingOptions.props.entity,
+          organizationId: '',
+          type: 'value2',
+        },
+      });
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+    });
+
+    it('should not load a disabled list without preset value', async () => {
+      mountingOptions.props.definition.inputSettings.disable = true;
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+    });
+
+    it('should request a failed first page again when the list is opened again', async () => {
+      mockGetDynamicListPage.mockRejectedValueOnce(new Error('network'));
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await nextTick();
+
+      await wrapper.vm.onPopupShow();
+      expect(wrapper.vm.error).toBe('validation.dynamicList.fetchError');
+
+      await wrapper.vm.onPopupShow();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(2);
+      expect(wrapper.vm.error).toBeNull();
+      expect(wrapper.vm.allOptions).toEqual(mockPage.content);
+    });
+
+    it('should request a failed first page again on opening without loadOnOpen', async () => {
+      delete mountingOptions.props.definition.inputSettings.loadOnOpen;
+      mockGetDynamicListPage.mockRejectedValueOnce(new Error('network'));
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.vm.onPopupShow();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(2);
+      expect(wrapper.vm.allOptions).toEqual(mockPage.content);
+    });
+
+    it('should load on mount without loadOnOpen, and ignore the opening', async () => {
+      delete mountingOptions.props.definition.inputSettings.loadOnOpen;
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await nextTick();
+      await nextTick();
+
+      await wrapper.vm.onPopupShow();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
     });
   });
 });
