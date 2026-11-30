@@ -107,8 +107,8 @@ Each component, page, layout, federation module or architectural concept has its
 ```
 docs/
 ├── components/            # One file per component, grouped by family
-│                          # (avatar, badge, button, card, dialog, field,
-│                          #  link, loader, menu, panel, profile,
+│                          # (avatar, badge, button, card, chip, dialog,
+│                          #  field, link, loader, menu, panel, profile,
 │                          #  smart-filter, table, tree…)
 ├── layouts/               # Layout components (e.g. BaseLayout)
 ├── modules/               # Federation page modules (e.g. GenericPageModule)

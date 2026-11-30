@@ -258,6 +258,11 @@ The library organizes components by category. For each component, documentation 
 - 👤 **EntityAvatar** — Deterministic DiceBear avatar generated from the provided entity, sharing the generation logic of EntityProfilePanel (generated avatar only, never the stored image)
   → Documentation is inside: [`EntityAvatar.md`](./docs/components/avatar/EntityAvatar.md)
 
+### **Chip Components**
+
+- 🔖 **EntityChip** — Chip displaying an item, such as each value of a list in a GenericEntityTable column, with a translated label interpolated with the item and a design chosen by type, styled once for the whole application and overridable locally
+  → Documentation is inside: [`EntityChip.md`](./docs/components/chip/EntityChip.md)
+
 > More categories and components will be added as the library evolves.
 
 ---

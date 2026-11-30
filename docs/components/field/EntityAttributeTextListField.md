@@ -180,6 +180,9 @@ the Nunjucks documentation of `lin-pulsar-core`):
 }
 ```
 
+In a table, the list is shown as chips by a multi-item column rendering [EntityChip](../chip/EntityChip.md) for each
+value.
+
 ---
 
 ## **📌 Notes**

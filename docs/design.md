@@ -12,6 +12,21 @@ LinPulsar components use a namespace-based design system. Each component appends
 
 **Pattern:** `{parentNamespace}.{component-name}.{q-component}`
 
+### Several design files
+
+The host application loads its design from one or several files, and merges them before handing the result to
+`setUiDesign`. LinPulsar only reads the merged design, so how two files defining the same top-level key combine
+depends on the host:
+
+- a host merging them key by key (`Object.assign`) keeps only the last file's value of each top-level key: two files
+  that both define `default`, `status-badge` or `entity-chip` lose the entries of the first one. Each top-level key
+  must then be defined in a single file;
+- a host merging them deeply, for example with `merge` from `lin-pulsar-core`, keeps the entries of both files, a later
+  file overriding the values of an earlier one prop by prop.
+
+This matters most for the global namespaces shared by every module, such as `status-badge` or `entity-chip`, since
+several module files may want to style their own types there.
+
 ---
 
 ## **🔤 Placeholder Reference**
@@ -454,6 +469,45 @@ Deterministic DiceBear avatar generated from the provided entity.
 The avatar size is configured through the `q-avatar` `size` key. The `q-icon` key styles the
 fallback icon displayed when no avatar is generated, for example when no `avatarOptions` is
 provided or the style is unknown.
+
+---
+
+### EntityChip
+
+Chip displaying an item, typically each value of a list in a multi-item table column.
+
+**Namespaces:** `entity-chip` (global) and `{uiNamespace}.entity-chip` (local)
+
+The chip is styled by its type, the `type` prop rendered from a Nunjucks template. Like `status-badge`, the global
+namespace styles each type once for the whole application, whatever the module displaying the chip, on top of the
+`entity-chip.q-chip` design shared by all the types. The local namespace, with the same shape, overrides it prop by
+prop for a module or a column: its `q-chip` entry styles all the chips of the namespace, and its `[TYPE]` entries the
+chips of a type. Without a type, only the two `q-chip` entries apply.
+
+```json
+{
+  "entity-chip": {
+    "q-chip": { "textColor": "white", "dense": true },
+    "[TYPE]": {
+      "q-chip": { "color": "primary" }
+    }
+  },
+  "[NAMESPACE]": {
+    "entity-chip": {
+      "q-chip": { "outline": true },
+      "[TYPE]": {
+        "q-chip": { "color": "accent" }
+      }
+    }
+  }
+}
+```
+
+Each `q-chip` prop is taken from the local design of the type (`[NAMESPACE].entity-chip.[TYPE]`), then from the local
+shared design (`[NAMESPACE].entity-chip`), then from the global design of the type (`entity-chip.[TYPE]`), then from the
+global shared design (`entity-chip`), then from `default.q-chip`. A type must therefore not be named `q-chip`, nor
+contain a dot, which would split its key. When several design files define the global `entity-chip` key, how their
+types combine depends on the host (see [Several design files](#several-design-files)).
 
 ---
 
@@ -1979,6 +2033,12 @@ A full example showing all LinPulsar components configured together:
       "q-badge": { "color": "primary", "floating": false }
     }
   },
+  "entity-chip": {
+    "q-chip": { "textColor": "white", "dense": true },
+    "[TYPE]": {
+      "q-chip": { "color": "primary" }
+    }
+  },
   "lifecycle-panel": {
     "lifecycle-banners-card": {
       "q-card": { "flat": true },
@@ -2513,6 +2573,11 @@ A full example showing all LinPulsar components configured together:
       "entity-avatar": {
         "q-avatar": { "size": "42px" },
         "q-icon": { "name": "question_mark", "color": "grey-6" }
+      },
+      "entity-chip": {
+        "[TYPE]": {
+          "q-chip": { "color": "accent" }
+        }
       },
       "entity-profile-panel": {
         "q-card": { "flat": true, "bordered": true },
