@@ -115,6 +115,35 @@ describe('Test component: EntityLink', () => {
       expect(wrapper.vm.targetRoute).toBe('/accounts/123');
     });
 
+    it('should be empty when the destination renders empty', () => {
+      wrapper = mountComponent({ to: ' {{ entity.missing }} ' });
+
+      expect(wrapper.vm.targetRoute).toBe('');
+    });
+
+    it.each([
+      '//evil.example/x',
+      '/\\evil.example/x',
+      '\\\\evil.example/x',
+      '/\t/evil.example/x',
+      '/\n/evil.example/x',
+      '\\evil.example/x',
+      '../\\evil.example/x',
+    ])(
+      'should be empty when the destination %s points to another site',
+      (to) => {
+        wrapper = mountComponent({ to });
+
+        expect(wrapper.vm.targetRoute).toBe('');
+      }
+    );
+
+    it('should be empty when the destination is relative', () => {
+      wrapper = mountComponent({ to: 'accounts/{{ entity.id }}' });
+
+      expect(wrapper.vm.targetRoute).toBe('');
+    });
+
     it('should render the destination with an empty entity when the entity is null', () => {
       wrapper = mountComponent({ entity: null });
 
