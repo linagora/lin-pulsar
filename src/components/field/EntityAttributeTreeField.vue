@@ -77,7 +77,6 @@ import {
   type LinPulsarQFieldProps,
   setNestedValue,
   type TreeNode,
-  useNunjucks,
   useQuasarRules,
   useScopedI18n,
   useUiDesign,
@@ -85,7 +84,7 @@ import {
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useApiEndpointContext } from '../../composables/useApiEndpointContext';
 import { fetchAllPages } from '../../services/paginationService';
-import { useRouteDependencies } from '../../composables/useRouteDependencies';
+import { useTemplatedRoute } from '../../composables/useTemplatedRoute';
 import { toTreeNodes } from '../../services/treeService';
 import type {
   AttributeFieldProps,
@@ -106,7 +105,6 @@ const localUiNamespace = `${props.uiNamespace}.${props.definition.name}`;
 
 const { ui } = useUiDesign();
 const { translateOrDefault, t } = useScopedI18n(localI18nScope);
-const { renderString } = useNunjucks();
 
 const nodes = ref<TreeNode<Record<string, unknown>>[]>([]);
 const isLoading = ref(false);
@@ -164,14 +162,13 @@ const rules = computed(() =>
     : []
 );
 
-/** The context the route template and the dependency paths are both resolved against. */
-const renderContext = computed(() => ({ entity: props.entity }));
-
-const { areRouteDependenciesSatisfied: areDependenciesSatisfied } =
-  useRouteDependencies(renderContext, () => settings.value.routeDependencies);
-
-const renderedRoute = computed(() =>
-  renderString(settings.value.route, renderContext.value)
+const {
+  renderedRoute,
+  areRouteDependenciesSatisfied: areDependenciesSatisfied,
+} = useTemplatedRoute(
+  () => ({ entity: props.entity ?? {} }),
+  () => settings.value.route,
+  () => settings.value.routeDependencies
 );
 
 /** No `route` in the configuration: read from the setting, not from what it rendered to. */

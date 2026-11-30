@@ -45,9 +45,9 @@
 </template>
 
 <script setup lang="ts">
-import { useNunjucks, useScopedI18n } from '@linagora/lin-pulsar-core';
+import { useScopedI18n } from '@linagora/lin-pulsar-core';
 import { computed } from 'vue';
-import { useRouteDependencies } from '../../composables/useRouteDependencies';
+import { useTemplatedRoute } from '../../composables/useTemplatedRoute';
 import type { EntityLinkProps } from '../../types/entityLink';
 
 const props = defineProps<EntityLinkProps>();
@@ -58,26 +58,26 @@ const localI18nScope = computed(() => {
 });
 
 const { t } = useScopedI18n(localI18nScope.value);
-const { renderString } = useNunjucks();
-
-/** The context the `to` template and the dependency paths are both resolved against. */
-const renderContext = computed(() => ({ entity: props.entity ?? {} }));
 
 /**
  * While a declared dependency is missing, the label is rendered as plain text instead of a link
  * pointing to a wrongly rendered destination.
  */
-const { areRouteDependenciesSatisfied: areDependenciesSatisfied } =
-  useRouteDependencies(renderContext, () => props.routeDependencies ?? []);
+const {
+  renderedRoute,
+  areRouteDependenciesSatisfied: areDependenciesSatisfied,
+} = useTemplatedRoute(
+  () => ({ entity: props.entity ?? {} }),
+  () => props.to,
+  () => props.routeDependencies ?? []
+);
 
 /**
  * Route the link targets, rendered from the `to` template with the entity. Bound as a router
  * link so that a click navigates in the single-page application, while the browser keeps its
  * link controls, such as opening the route in a new tab.
  */
-const targetRoute = computed(() =>
-  renderString(props.to, renderContext.value).trim()
-);
+const targetRoute = computed(() => renderedRoute.value.trim());
 </script>
 
 <style scoped></style>
