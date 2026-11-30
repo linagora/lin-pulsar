@@ -127,7 +127,7 @@ import {
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useApiEndpointContext } from '../../composables/useApiEndpointContext';
 import { getDynamicListPage } from '../../services/dynamicListService';
-import { useRouteDependencies } from '../../composables/useRouteDependencies';
+import { useTemplatedRoute } from '../../composables/useTemplatedRoute';
 import type {
   DynamicListElement,
   DynamicListFieldProps,
@@ -362,14 +362,13 @@ const renderContext = computed(() => ({
   entity: props.templateEntity ?? props.entity,
 }));
 
-const { areRouteDependenciesSatisfied: areDependenciesSatisfied } =
-  useRouteDependencies(
-    renderContext,
-    () => props.definition.inputSettings?.routeDependencies ?? []
-  );
-
-const renderedRoute = computed(() =>
-  renderString(props.definition.inputSettings?.route ?? '', renderContext.value)
+const {
+  renderedRoute,
+  areRouteDependenciesSatisfied: areDependenciesSatisfied,
+} = useTemplatedRoute(
+  renderContext,
+  () => props.definition.inputSettings?.route ?? '',
+  () => props.definition.inputSettings?.routeDependencies ?? []
 );
 
 /** No `route` in the configuration: read from the setting, not from what it rendered to. */
