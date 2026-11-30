@@ -1349,6 +1349,25 @@ Dropdown select field for list attributes.
 
 ---
 
+### EntityAttributeTextListField
+
+Field entering a list of free texts as chips. The component sets `multiple`, `use-input`, `use-chips`,
+`hide-dropdown-icon` and `input-debounce` itself.
+
+**Namespace:** `{uiNamespace}` (direct, no suffix)
+
+```json
+{
+  "[PARENT_NAMESPACE]": {
+    "[FIELD_NAME]": {
+      "q-select": { "outlined": true, "dense": true }
+    }
+  }
+}
+```
+
+---
+
 ### EntityAttributeDynamicListField
 
 Dropdown select field for dynamic list attributes with lazy loading from a backend endpoint. When the field has a
