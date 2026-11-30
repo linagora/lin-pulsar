@@ -150,7 +150,7 @@
               :definition="field"
               :i18n-scope="i18nScope"
               :class="
-                ['TextArea', 'Tree'].includes(field.input)
+                ['TextArea', 'Tree', 'GroupedDynamicList'].includes(field.input)
                   ? 'col-12'
                   : 'col-12 col-sm-6 col-md-4'
               "
