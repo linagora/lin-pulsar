@@ -27,6 +27,7 @@
 import { shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import InformationCard from '../../../../src/components/card/InformationCard.vue';
+import EntityLink from '../../../../src/components/link/EntityLink.vue';
 
 vi.mock('@linagora/lin-pulsar-core', () => ({
   useUiDesign: () => ({ ui: vi.fn(() => ({})) }),
@@ -59,6 +60,14 @@ describe('Test component: InformationCard', () => {
       });
 
       expect(wrapper.vm.displayValue).toEqual('-');
+    });
+
+    it('should keep a blank value when the type is not link', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, value: '   ' },
+      });
+
+      expect(wrapper.vm.displayValue).toEqual('   ');
     });
 
     it('should return a dash when the value is not provided', () => {
@@ -192,6 +201,75 @@ describe('Test component: InformationCard', () => {
       });
 
       expect(wrapper.vm.jinjaText).toEqual(value);
+    });
+  });
+
+  describe('Test computed: isLink', () => {
+    const linkProps = {
+      ...defaultProps,
+      type: 'link',
+      value: 'John Doe',
+      entity: { managerId: '42' },
+      to: '/accounts/{{ entity.managerId }}',
+      routeDependencies: ['entity.managerId'],
+    };
+
+    it('should render the value inside an EntityLink configured with the link props', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: linkProps,
+        global: { renderStubDefaultSlot: true },
+      });
+
+      expect(wrapper.vm.isLink).toBe(true);
+      expect(wrapper.findComponent(EntityLink).props()).toMatchObject({
+        entity: { managerId: '42' },
+        to: '/accounts/{{ entity.managerId }}',
+        routeDependencies: ['entity.managerId'],
+      });
+      expect(wrapper.vm.displayValue).toBe('John Doe');
+    });
+
+    it('should render a link for a numeric value', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...linkProps, value: 42 },
+      });
+
+      expect(wrapper.vm.isLink).toBe(true);
+      expect(wrapper.vm.displayValue).toBe(42);
+    });
+
+    it('should be false when the type is not link', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...linkProps, type: 'text' },
+      });
+
+      expect(wrapper.vm.isLink).toBe(false);
+    });
+
+    it('should be false when no destination is set', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...linkProps, to: undefined },
+      });
+
+      expect(wrapper.vm.isLink).toBe(false);
+    });
+
+    it('should be false when the value is empty, so that a dash is displayed', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...linkProps, value: '' },
+      });
+
+      expect(wrapper.vm.isLink).toBe(false);
+      expect(wrapper.vm.displayValue).toBe('-');
+    });
+
+    it('should be false when the value is blank, so that a dash is displayed', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...linkProps, value: '   ' },
+      });
+
+      expect(wrapper.vm.isLink).toBe(false);
+      expect(wrapper.vm.displayValue).toBe('-');
     });
   });
 });

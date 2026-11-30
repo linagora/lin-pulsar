@@ -240,5 +240,40 @@ describe('Test component: EntityDetailsCard', () => {
       const cards = testWrapper.findAllComponents(InformationCard);
       expect(cards.map((card) => card.props('type'))).toEqual(['text', 'json']);
     });
+
+    it('should forward the link destination, its route dependencies and the entity', async () => {
+      const entity = { name: 'entity-name', manager: 'John', managerId: '42' };
+      const testWrapper = shallowMount(EntityDetailsCard, {
+        props: {
+          uiNamespace: 'namespace',
+          i18nScope: 'scope',
+          entity,
+          fieldOrder: ['name', 'manager'],
+          formatters: [
+            {
+              field: 'manager',
+              type: 'link',
+              to: '/accounts/{{ entity.managerId | urlencode }}',
+              routeDependencies: ['entity.managerId'],
+            },
+          ],
+        },
+        global: { renderStubDefaultSlot: true },
+      });
+
+      await testWrapper.vm.$nextTick();
+
+      const [nameCard, managerCard] =
+        testWrapper.findAllComponents(InformationCard);
+      expect(managerCard.props()).toMatchObject({
+        value: 'John',
+        type: 'link',
+        to: '/accounts/{{ entity.managerId | urlencode }}',
+        routeDependencies: ['entity.managerId'],
+        entity,
+      });
+      expect(nameCard.props('to')).toBeUndefined();
+      expect(nameCard.props('routeDependencies')).toBeUndefined();
+    });
   });
 });

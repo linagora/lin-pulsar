@@ -76,7 +76,16 @@
           class="text-bold information-card--content"
           data-cy="value"
         >
-          {{ displayValue }}
+          <entity-link
+            v-if="isLink"
+            :entity="entity"
+            :to="to ?? ''"
+            :route-dependencies="routeDependencies"
+            :ui-namespace="localUiNamespace"
+          >
+            {{ displayValue }}
+          </entity-link>
+          <template v-else>{{ displayValue }}</template>
         </span>
       </slot>
     </q-card-section>
@@ -97,6 +106,7 @@ import type { JSONDataType } from 'vue-json-pretty/types/utils';
 import 'vue-json-pretty/lib/styles.css';
 import type { InformationCardProps } from '../../types/InformationCard';
 import BlurLoader from '../loader/BlurLoader.vue';
+import EntityLink from '../link/EntityLink.vue';
 
 const props = withDefaults(defineProps<InformationCardProps>(), {
   label: '',
@@ -114,11 +124,21 @@ function isEmpty(value: unknown): boolean {
 }
 
 /**
+ * Whether the value is rendered as a dash: an empty value, or a blank one with `type: 'link'`, which would otherwise
+ * render a link without visible text.
+ */
+const isValueEmpty = computed(
+  () =>
+    isEmpty(props.value) ||
+    (props.type === 'link' && String(props.value).trim() === '')
+);
+
+/**
  * Value rendered in the content section: falls back to a dash when the value is empty, so empty attributes remain
  * visible.
  */
 const displayValue = computed(() => {
-  if (isEmpty(props.value)) {
+  if (isValueEmpty.value) {
     return '-';
   }
 
@@ -181,6 +201,14 @@ const jinjaText = computed<string | undefined>(() => {
     return raw;
   }
 });
+
+/**
+ * Whether the value is rendered by an `EntityLink` (`type: 'link'` with a destination and a value), which
+ * renders it as plain text while the destination is unresolved.
+ */
+const isLink = computed(
+  () => props.type === 'link' && !!props.to && !isValueEmpty.value
+);
 
 const { ui } = useUiDesign();
 const localUiNamespace = `${props.uiNamespace}.information-card`;
