@@ -267,6 +267,10 @@ The column and zone configuration:
 The `myModule/ItemChip` component is rendered twice in the cell: first with
 `entity = { "name": "Item A" }`, then with `entity = { "name": "Item B" }`.
 
+[EntityChip](../chip/EntityChip.md) (`LinPulsar/EntityChip`) renders such items as chips: its label is translated with
+the item as interpolation context (`{name}` here), and its design depends on its type, styled once for the whole
+application and overridable for the table.
+
 ---
 
 ## **🎨 UI Customization**
