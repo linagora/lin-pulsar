@@ -112,6 +112,10 @@ export default defineConfig({
           __dirname,
           'src/components/field/EntityAttributeTextAreaField.vue'
         ),
+        './EntityAttributeTextListField': resolve(
+          __dirname,
+          'src/components/field/EntityAttributeTextListField.vue'
+        ),
         './EntityAttributeEmailField': resolve(
           __dirname,
           'src/components/field/EntityAttributeEmailField.vue'

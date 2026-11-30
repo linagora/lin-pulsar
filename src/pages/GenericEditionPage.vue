@@ -209,6 +209,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ButtonsCard from '../components/card/ButtonsCard.vue';
 import EntityAttributeField from '../components/field/EntityAttributeField.vue';
 import { useApiEndpointContext } from '../composables/useApiEndpointContext';
+import { useFormEntity } from '../composables/useFormEntity';
 import { useRoutePathContext } from '../composables/useRoutePathContext';
 import type {
   GenericEditionPageUIProps,
@@ -228,8 +229,11 @@ const moduleConfig = computed(() =>
   getModuleHostConfiguration<ModuleGenericEditionPageOptions>(instanceId.value)
 );
 const options = computed(() => moduleConfig.value.options);
+const formFields = computed(() =>
+  options.value.formSections.flatMap(({ fields }) => fields)
+);
 
-const entity = ref<Record<string, unknown>>({});
+const { entity } = useFormEntity(formFields);
 const isLoading = ref(false);
 // A load may end after the page is left (another entity, another module): it must then neither notify nor navigate.
 let isUnmounted = false;

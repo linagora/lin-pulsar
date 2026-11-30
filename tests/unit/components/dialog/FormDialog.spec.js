@@ -36,8 +36,13 @@ const mockUi = vi.fn((namespace, type) => {
   return { persistent: true, namespace, type };
 });
 
-vi.mock('@linagora/lin-pulsar-core', () => {
+vi.mock('@linagora/lin-pulsar-core', async () => {
+  const { getNestedValue, setNestedValue } = await vi.importActual(
+    '@linagora/lin-pulsar-core'
+  );
   return {
+    getNestedValue,
+    setNestedValue,
     useDialog: (_key) => {
       return { show: mockShowRef, dialogRef: mockDialogRef };
     },
@@ -219,6 +224,39 @@ describe('Test component: FormDialog', () => {
       });
 
       expect(() => wrapper.vm.onClose()).not.toThrow();
+    });
+
+    it('should initialize the values of the form fields in formData', () => {
+      wrapper.vm.onOpen({
+        uiNamespace: 'test-namespace',
+        i18nScope: 'test-scope',
+        formFields: [{ name: 'codes', type: 'String', input: 'TextList' }],
+        initialFormData: { username: 'johndoe' },
+      });
+
+      expect(wrapper.vm.formData).toEqual({ username: 'johndoe', codes: [] });
+    });
+
+    it('should initialize the values of the form fields in an empty formData when no initialFormData is provided', () => {
+      wrapper.vm.onOpen({
+        uiNamespace: 'test-namespace',
+        i18nScope: 'test-scope',
+        formFields: [{ name: 'codes', type: 'String', input: 'TextList' }],
+      });
+
+      expect(wrapper.vm.formData).toEqual({ codes: [] });
+    });
+
+    it('should initialize the values of the form fields in the formData set by a field', () => {
+      wrapper.vm.onOpen({
+        uiNamespace: 'test-namespace',
+        i18nScope: 'test-scope',
+        formFields: [{ name: 'codes', type: 'String', input: 'TextList' }],
+      });
+
+      wrapper.vm.formData = { username: 'johndoe' };
+
+      expect(wrapper.vm.formData).toEqual({ username: 'johndoe', codes: [] });
     });
 
     it('should initialize formData with initialFormData when provided', () => {

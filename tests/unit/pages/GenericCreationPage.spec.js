@@ -76,35 +76,52 @@ function createModuleOptions() {
 
 let mockModuleOptions = createModuleOptions();
 
-vi.mock('@linagora/lin-pulsar-core', () => ({
-  LinPulsarZoneRenderer: {
-    template: '<div />',
-  },
-  saveEntity: vi.fn(() =>
-    Promise.resolve({
-      id: 'created-entity-id',
-    })
-  ),
-  getModuleHostConfiguration: () => ({
-    options: mockModuleOptions,
-  }),
-  useScopedI18n: () => ({
-    t: vi.fn((v) => v),
-    te: vi.fn(() => false),
-  }),
-  useNotify: () => ({
-    Notify: mockNotify,
-  }),
-  useUiDesign: () => ({
-    ui: () => ({}),
-  }),
-  useNunjucks: () => ({
-    renderString: mockRenderString,
-  }),
-  uiEventSubject: {
-    subscribe: (callback) => mockSubscribe(callback),
-  },
-}));
+/**
+ * Add a section holding a `TextList` field to the module options, before the page is mounted.
+ */
+function addTextListSection() {
+  mockModuleOptions.formSections.push({
+    id: 'codes',
+    fields: [{ name: 'codes', input: 'TextList' }],
+  });
+}
+
+vi.mock('@linagora/lin-pulsar-core', async () => {
+  const { getNestedValue, setNestedValue } = await vi.importActual(
+    '@linagora/lin-pulsar-core'
+  );
+  return {
+    getNestedValue,
+    setNestedValue,
+    LinPulsarZoneRenderer: {
+      template: '<div />',
+    },
+    saveEntity: vi.fn(() =>
+      Promise.resolve({
+        id: 'created-entity-id',
+      })
+    ),
+    getModuleHostConfiguration: () => ({
+      options: mockModuleOptions,
+    }),
+    useScopedI18n: () => ({
+      t: vi.fn((v) => v),
+      te: vi.fn(() => false),
+    }),
+    useNotify: () => ({
+      Notify: mockNotify,
+    }),
+    useUiDesign: () => ({
+      ui: () => ({}),
+    }),
+    useNunjucks: () => ({
+      renderString: mockRenderString,
+    }),
+    uiEventSubject: {
+      subscribe: (callback) => mockSubscribe(callback),
+    },
+  };
+});
 
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
@@ -157,6 +174,23 @@ describe('Test component: GenericCreationPage', () => {
 
     it('should load creation page configuration', () => {
       expect(wrapper.vm.options).toEqual(mockModuleOptions);
+    });
+
+    it('should initialize the values of the fields of every form section in the entity', () => {
+      addTextListSection();
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.entity).toEqual({ codes: [] });
+    });
+
+    it('should initialize the values of the fields in the entity set by a field', () => {
+      addTextListSection();
+      wrapper = mountPage();
+
+      wrapper.vm.entity = { code: 'APP' };
+
+      expect(wrapper.vm.entity).toEqual({ code: 'APP', codes: [] });
     });
   });
 
@@ -386,6 +420,25 @@ describe('Test component: GenericCreationPage', () => {
       expect(wrapper.vm.entity).toEqual({
         code: 'APP',
         name: 'Application',
+      });
+    });
+
+    it('should initialize the values of the fields in the entity merged with the event data', () => {
+      addTextListSection();
+      wrapper = mountPage();
+      wrapper.vm.entity = { code: 'APP' };
+
+      const callback = mockSubscribe.mock.lastCall[0];
+
+      callback({
+        key: UPDATE_ENTITY_EVENT_KEY,
+        data: { name: 'Application', codes: null },
+      });
+
+      expect(wrapper.vm.entity).toEqual({
+        code: 'APP',
+        name: 'Application',
+        codes: [],
       });
     });
 
