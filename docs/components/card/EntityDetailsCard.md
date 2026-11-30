@@ -52,6 +52,8 @@ The component determines which fields to display as follows:
 - Field names support **dot notation** to target values located inside sub-objects of the entity (e.g. `extraParameters.login`, resolved with `getNestedValue` from lin-pulsar-core)
 - Missing or `null` values, including unresolvable nested paths, are coerced to an empty string
 - Values are rendered as strings, except fields whose formatter has `type: 'json'`: their value is kept raw so that the `InformationCard` can pretty-print it
+- Each `InformationCard` receives the `entity`, and the `type`, `to` and `routeDependencies` of its field formatter, so
+  that a field with `type: 'link'` is rendered as a link (see [InformationCard links](./InformationCard.md#links))
 
 > `showRemainingFields` only appends **top-level** keys of the entity; nested attributes must be listed explicitly in `fieldOrder`.
 
@@ -92,6 +94,22 @@ This allows full localization of entity metadata without hardcoding labels.
 Attribute values can be formatted before display using the optional `formatters` property.
 For detailed information about available formatters and configuration options, see the
 [**Value Formatting Guide**](../../value-formatting.md).
+
+A formatter can also render the value as a link to another entity, the `to` template being rendered with the entity of
+the card:
+
+```json
+{
+  "formatters": [
+    {
+      "field": "manager",
+      "type": "link",
+      "to": "/accounts/{{ entity.managerId | urlencode }}",
+      "routeDependencies": ["entity.managerId"]
+    }
+  ]
+}
+```
 
 ---
 
