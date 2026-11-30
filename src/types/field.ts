@@ -130,6 +130,11 @@ export interface FieldTextSettings extends FieldSettings {
 export type FieldTextAreaSettings = FieldTextSettings;
 
 /**
+ * Settings for TextList fields, which hold a list of free texts entered one by one as chips.
+ */
+export type FieldTextListSettings = FieldSettings;
+
+/**
  * Settings for input email fields.
  */
 export interface FieldEmailSettings extends FieldTextSettings {

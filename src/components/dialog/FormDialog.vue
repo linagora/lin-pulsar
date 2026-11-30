@@ -101,6 +101,7 @@ import type {
 } from '@linagora/lin-pulsar-core';
 import { useDialog, useUiDesign } from '@linagora/lin-pulsar-core';
 import { computed, ref } from 'vue';
+import { useFormEntity } from '../../composables/useFormEntity';
 import type { FormDialogEvent } from '../../types/dialog';
 import { DialogKey } from '../../types/dialog';
 import ButtonsCard from '../card/ButtonsCard.vue';
@@ -115,7 +116,7 @@ const i18nScope = ref<string>('');
 const instanceId = ref<string>('');
 const formFields = ref<LinPulsarAttributeConfiguration[]>([]);
 const isLoading = ref(false);
-const formData = ref<Record<string, unknown>>({});
+const { entity: formData } = useFormEntity(formFields);
 let onSubmit: (formData: Record<string, unknown>) => Promise<void>;
 let afterClose: () => void;
 

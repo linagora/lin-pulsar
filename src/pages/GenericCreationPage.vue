@@ -222,6 +222,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ButtonsCard from '../components/card/ButtonsCard.vue';
 import EntityAttributeField from '../components/field/EntityAttributeField.vue';
 import { useApiEndpointContext } from '../composables/useApiEndpointContext';
+import { useFormEntity } from '../composables/useFormEntity';
 import { useRoutePathContext } from '../composables/useRoutePathContext';
 import type {
   GenericCreationPageUIProps,
@@ -242,8 +243,11 @@ const moduleConfig = computed(() =>
 const options = computed(() => moduleConfig.value.options);
 const parentPath = computed(() => options.value.parentPath);
 const successPath = computed(() => options.value.successPath);
+const formFields = computed(() =>
+  options.value.formSections.flatMap(({ fields }) => fields)
+);
 
-const entity = ref<Record<string, unknown>>({});
+const { entity } = useFormEntity(formFields);
 const isLoading = ref(false);
 
 const { t, te } = useScopedI18n(i18nScope.value);

@@ -81,33 +81,40 @@ const mockEntity = {
   name: 'Application',
 };
 
-vi.mock('@linagora/lin-pulsar-core', () => ({
-  LinPulsarZoneRenderer: {
-    template: '<div />',
-  },
-  getEntityById: vi.fn(() => Promise.resolve(mockEntity)),
-  updateEntity: vi.fn(() =>
-    Promise.resolve({
-      id: 'entity-123',
-    })
-  ),
-  getModuleHostConfiguration: () => ({
-    options: mockModuleOptions,
-  }),
-  useScopedI18n: () => ({
-    t: vi.fn((v) => v),
-    te: vi.fn(() => false),
-  }),
-  useNotify: () => ({
-    Notify: mockNotify,
-  }),
-  useUiDesign: () => ({
-    ui: () => ({}),
-  }),
-  useNunjucks: () => ({
-    renderString: mockRenderString,
-  }),
-}));
+vi.mock('@linagora/lin-pulsar-core', async () => {
+  const { getNestedValue, setNestedValue } = await vi.importActual(
+    '@linagora/lin-pulsar-core'
+  );
+  return {
+    getNestedValue,
+    setNestedValue,
+    LinPulsarZoneRenderer: {
+      template: '<div />',
+    },
+    getEntityById: vi.fn(() => Promise.resolve(mockEntity)),
+    updateEntity: vi.fn(() =>
+      Promise.resolve({
+        id: 'entity-123',
+      })
+    ),
+    getModuleHostConfiguration: () => ({
+      options: mockModuleOptions,
+    }),
+    useScopedI18n: () => ({
+      t: vi.fn((v) => v),
+      te: vi.fn(() => false),
+    }),
+    useNotify: () => ({
+      Notify: mockNotify,
+    }),
+    useUiDesign: () => ({
+      ui: () => ({}),
+    }),
+    useNunjucks: () => ({
+      renderString: mockRenderString,
+    }),
+  };
+});
 
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
@@ -178,6 +185,18 @@ describe('Test component: GenericEditionPage', () => {
       );
       expect(wrapper.vm.entity).toEqual(mockEntity);
       expect(wrapper.vm.isLoading).toBe(false);
+    });
+
+    it('should initialize the values of the fields of every form section in the loaded entity', async () => {
+      mockModuleOptions.formSections.push({
+        id: 'codes',
+        fields: [{ name: 'codes', input: 'TextList' }],
+      });
+      wrapper = mountPage();
+
+      await wrapper.vm.loadData();
+
+      expect(wrapper.vm.entity).toEqual({ ...mockEntity, codes: [] });
     });
 
     it('should set loading state while loading data', async () => {
