@@ -71,8 +71,7 @@ collection. With the default properties:
   field emits the matching value; it emits nothing when it already holds one entry per item, whatever their order
 - When `items` does not resolve to an array (an entity not loaded yet, a wrong path), the stored value is left as it
   is rather than erased
-- The values picked in a list are strings, like the option values of the dynamic list; the stored values are kept as
-  they are until the user changes the selection of their item
+- The values keep their type: a number read as a string by the dynamic list is stored as a number again
 
 A request body sends the value as is with a template reduced to one lookup, such as
 `"teamRoles": "{{ entity.teamRoles }}"` in a `FormDialogButton` body. The value needs a JSON body: a `multipart`

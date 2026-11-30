@@ -1877,6 +1877,67 @@ describe('Test component: EntityAttributeDynamicListField', () => {
       expect(wrapper.vm.localValue).toEqual(['1', 'value2']);
     });
 
+    it('should emit as numbers the numeric values an optionValue lookup renders', async () => {
+      mountingOptions.props.entity.type = [42];
+      mountingOptions.props.definition.inputSettings.optionValue = '{{ id }}';
+      mountingOptions.props.definition.inputSettings.optionLabel =
+        '{{ label }} ({{ id }})';
+      mockGetDynamicListPage.mockResolvedValue({
+        ...mockPage,
+        content: [
+          { label: 'A', id: 42 },
+          { label: 'B', id: 43 },
+          { label: 'C', id: 'C-44' },
+        ],
+      });
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.localValue = ['42', '43', 'C-44'];
+      wrapper.vm.updateValue();
+
+      expect(wrapper.emitted('update:entity')[0][0].type).toEqual([
+        42,
+        43,
+        'C-44',
+      ]);
+    });
+
+    it('should keep as strings the values a composed optionValue renders', async () => {
+      mountingOptions.props.definition.inputSettings.optionValue =
+        'ROLE_{{ id }}';
+      mockGetDynamicListPage.mockResolvedValue({
+        ...mockPage,
+        content: [{ label: 'A', id: 42 }],
+      });
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.localValue = ['ROLE_42'];
+      wrapper.vm.updateValue();
+
+      expect(wrapper.emitted('update:entity')[0][0].type).toEqual(['ROLE_42']);
+    });
+
+    it('should emit the numeric values as numbers, whether preset or picked', async () => {
+      mountingOptions.props.entity.type = [1, 'value2'];
+      mockGetDynamicListPage.mockResolvedValue({
+        ...mockPage,
+        content: [{ label: 'Three', value: 3 }],
+      });
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.localValue = ['1', 'value2', '3'];
+      wrapper.vm.updateValue();
+
+      expect(wrapper.emitted('update:entity')[0][0].type).toEqual([
+        1,
+        'value2',
+        3,
+      ]);
+    });
+
     it('should read an unset entity value as an empty selection', () => {
       wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
 

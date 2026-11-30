@@ -188,13 +188,58 @@ const isWaitingForOpening = ref(
 const pageSize = computed(() => props.definition.inputSettings?.size ?? 20);
 
 /**
+ * The numbers read as strings by `toOptionValue`, by string: the selection is emitted with them, so that a numeric
+ * identifier keeps its type in the entity whether it was picked or left as it was.
+ */
+const numericValues = new Map<string, number>();
+
+/**
  * Converts a number to a string: q-select compares the model with the option values strictly, and a rendered template
- * is always a string.
+ * is always a string. The number is remembered, to be emitted back as a number.
  * @param value - The value of the entity or of a fetched element.
  * @returns The value, a number as a string, `null` when unset.
  */
 function toOptionValue(value: unknown): unknown {
-  return typeof value === 'number' ? String(value) : (value ?? null);
+  if (typeof value === 'number') {
+    numericValues.set(String(value), value);
+    return String(value);
+  }
+  return value ?? null;
+}
+
+/** A template made of a single lookup, such as `{{ id }}`, capturing the path it reads. */
+const SINGLE_LOOKUP = /^\{\{\s*([\w$.]+)\s*\}\}$/;
+
+/**
+ * Renders the `optionValue` template of an element. When the template is a single lookup of a number,
+ * the number is remembered, to be emitted back as a number like the values `toOptionValue` reads.
+ * @param template - The `optionValue` template.
+ * @param context - The context of the element.
+ * @returns The rendered option value.
+ */
+function renderOptionValue(
+  template: string,
+  context: Record<string, unknown>
+): string {
+  const rendered = renderString(template, context);
+  const path = SINGLE_LOOKUP.exec(template.trim())?.[1];
+  const lookedUp = path ? getNestedValue(context, path) : undefined;
+
+  if (typeof lookedUp === 'number' && String(lookedUp) === rendered) {
+    numericValues.set(rendered, lookedUp);
+  }
+  return rendered;
+}
+
+/**
+ * Reads an option value back as the value it was converted from: a number read as a string is a number again.
+ * @param value - An option value of the select.
+ * @returns The value to store in the entity.
+ */
+function toEntityOptionValue(value: unknown): unknown {
+  return typeof value === 'string' && numericValues.has(value)
+    ? numericValues.get(value)
+    : value;
 }
 
 /** Whether several options can be selected, the value then being an array of option values. */
@@ -216,6 +261,17 @@ function toFieldValue(value: unknown): unknown {
     return [];
   }
   return (Array.isArray(value) ? value : [value]).map(toOptionValue);
+}
+
+/**
+ * Reads a value of the select as the value to store in the entity, each number read as a string being a number again.
+ * @param value - The value of the select.
+ * @returns The value of the entity.
+ */
+function toEntityValue(value: unknown): unknown {
+  return Array.isArray(value)
+    ? value.map(toEntityOptionValue)
+    : toEntityOptionValue(value);
 }
 
 /**
@@ -584,7 +640,7 @@ function toOption(element: DynamicListElement): DynamicListElement {
   const option: DynamicListElement = {
     label: optionLabel ? renderString(optionLabel, context) : element.label,
     value: optionValue
-      ? renderString(optionValue, context)
+      ? renderOptionValue(optionValue, context)
       : (toOptionValue(element.value) as string),
   };
 
@@ -652,12 +708,17 @@ function onVirtualScroll(payload: VirtualScrollPayload) {
 }
 
 /**
- * Emits an 'update:entity' event with the updated entity object when the selection changes.
+ * Emits an 'update:entity' event with the updated entity object when the selection changes, each
+ * numeric value being emitted as a number.
  */
 function updateValue() {
   emits(
     'update:entity',
-    setNestedValue(props.entity, props.definition.name, localValue.value)
+    setNestedValue(
+      props.entity,
+      props.definition.name,
+      toEntityValue(localValue.value)
+    )
   );
 }
 </script>
