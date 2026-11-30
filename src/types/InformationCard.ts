@@ -31,8 +31,9 @@ import type { CommonComponentProps } from './common';
  * - `text`: the value is displayed as is.
  * - `json`: the value (object or JSON string) is pretty-printed with syntax highlighting.
  * - `jinja`: the value is displayed as a Jinja template in a monospace block, indented when JSON-shaped.
+ * - `link`: the value is displayed as a router link to the destination rendered from `to`.
  */
-export type InformationCardType = 'text' | 'json' | 'jinja';
+export type InformationCardType = 'text' | 'json' | 'jinja' | 'link';
 
 /**
  * Props definition for the InformationCard component.
@@ -60,9 +61,29 @@ export interface InformationCardProps extends CommonComponentProps {
    * With `json`, an object or a JSON string is pretty-printed with syntax highlighting; a string
    * that is not valid JSON is displayed as text.
    * With `jinja`, a Jinja template is displayed in a monospace block, indented when it is JSON-shaped.
+   * With `link`, the value is displayed as a router link to the destination rendered from `to`.
    * @default 'text'
    */
   type?: InformationCardType;
+
+  /**
+   * Entity used as the `to` template context (`{ entity }`), with `type: 'link'`.
+   */
+  entity?: Record<string, unknown> | null;
+
+  /**
+   * Link destination with `type: 'link'`, defined as a Nunjucks template rendered with `entity`,
+   * for example `"/accounts/{{ entity.managerId | urlencode }}"`. Without it, the value is
+   * displayed as text.
+   */
+  to?: string;
+
+  /**
+   * With `type: 'link'`, paths of the values the `to` template needs, in the template's own context (e.g.
+   * `["entity.managerId"]`): while any is empty the value is displayed as text instead of a link,
+   * preventing a navigation to a wrongly rendered destination.
+   */
+  routeDependencies?: string[];
 
   /**
    * Indicates whether the component is in a loading state.

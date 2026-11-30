@@ -45,6 +45,18 @@ export interface FieldFormatter extends FormatterConfiguration {
    * @default 'text'
    */
   type?: InformationCardType;
+
+  /**
+   * Link destination with `type: 'link'`, defined as a Nunjucks template rendered with the entity
+   * (`entity`), forwarded to the InformationCard.
+   */
+  to?: string;
+
+  /**
+   * Paths of the values the `to` template needs (e.g. `["entity.managerId"]`), forwarded to the
+   * InformationCard: while any is empty the value is displayed as text instead of a link.
+   */
+  routeDependencies?: string[];
 }
 
 /**
