@@ -98,6 +98,8 @@ When the page is mounted:
 3. The entity data is loaded using `getEntityById(instanceId, entityId, apiEndpointContext)`.
 4. On success:
 
+   - The fields that need an initial value get it (a `TextList` attribute is written as a list of strings, an empty
+     list when it is absent or `null`).
    - The entity data populates the form fields.
 
 5. On failure:

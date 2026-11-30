@@ -89,7 +89,8 @@ The creation form is generated from the configured `formSections`.
 - Each configured attribute is rendered using `EntityAttributeField`.
 - Field values are automatically synchronized with the current entity through `v-model:entity`.
 
-The entity starts as an empty object and is progressively populated while the user fills the form.
+The entity starts as an empty object holding only the initial values of the fields that need one (an empty list for a
+`TextList` field), and is progressively populated while the user fills the form.
 
 ---
 
@@ -101,6 +102,8 @@ Beyond the form fields, the edited entity can also be fed by the UI event bus (`
 - When `updateEntityOn` is configured, the data of every UI event whose key is listed is **merged** into the entity state.
 - The merge is shallow: the emitted keys overwrite the values already typed in the form, the other ones are preserved. A partial payload is therefore enough to feed a few attributes.
 - Events carrying a payload that is not a plain object (`null` and arrays included) are ignored.
+- After the merge, the fields that need an initial value get it again, for example when the event sets a `TextList`
+  attribute to `null` or to a single value, written as a list of strings.
 - Without `updateEntityOn`, UI events are ignored and the entity is only driven by the form fields.
 
 ```json

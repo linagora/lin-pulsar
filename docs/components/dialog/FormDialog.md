@@ -123,17 +123,20 @@ function openCreateUserDialog() {
 
 ### Form State
 
-The component maintains a local `formData` object that acts as the entity for all rendered field components:
+The component maintains a local `formData` object that acts as the entity for all rendered field components. It is
+held by the `useFormEntity` composable, which writes the initial value of the fields that need one each time
+`formData` is set:
 
 ```ts
-const formData = ref<Record<string, unknown>>({});
+const { entity: formData } = useFormEntity(formFields);
 ```
 
 Each `EntityAttributeField` is bound via `v-model:entity="formData"`, so field value changes propagate directly
 into `formData` without any intermediate event handling.
 
-When the dialog opens, `formData` is initialized with `initialFormData` if provided, or `{}` otherwise. On
-successful submit or cancel, `formData` is reset to `{}`.
+When the dialog opens, `formData` is set to `initialFormData` if provided, or `{}` otherwise, and the fields that need
+an initial value get it: the attribute of a `TextList` field is written as a list of strings, an empty list when it is
+absent or `null`. On successful submit or cancel, `formData` is reset to `{}`.
 
 ### Field Rendering
 

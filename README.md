@@ -186,6 +186,9 @@ The library organizes components by category. For each component, documentation 
 - 📝 **EntityAttributeTextAreaField** — Textarea attribute input with full i18n and UI customization support
   → Documentation is inside: [`EntityAttributeTextAreaField.md`](./docs/components/field/EntityAttributeTextAreaField.md)
 
+- 🏷️ **EntityAttributeTextListField** — List of free texts entered one by one as chips, such as a list of codes
+  → Documentation is inside: [`EntityAttributeTextListField.md`](./docs/components/field/EntityAttributeTextListField.md)
+
 - 🔢 **EntityAttributeDateField** — Date attribute input with automatic date casting and scoped translations
   → Documentation is inside: [`EntityAttributeDateField.md`](./docs/components/field/EntityAttributeDateField.md)
 
