@@ -89,7 +89,9 @@ The `formatters` array contains `FieldFormatter` objects that specify:
 - `field` — The attribute name to format
 - `formatter` — The formatter name (e.g., `'toDate'`)
 - `formatOptions` — Configuration options for the formatter
-- `type` — Optional rendering type of the value: `text` (default), `json` or `jinja` (Jinja template, indented when JSON-shaped)
+- `type` — Optional rendering type of the value: `text` (default), `json`, `jinja` (Jinja template, indented when JSON-shaped) or `link`
+- `to` — With `"type": "link"`, Nunjucks template of the link destination, rendered with the entity (`entity`)
+- `routeDependencies` — With `"type": "link"`, paths the `to` template needs; while any is empty the value is displayed as text
 
 With `"type": "json"`, the attribute value (object, array or JSON string) is kept raw and rendered as a
 collapsible, highlighted JSON tree by the InformationCard. `formatter` is optional, so a field can be declared as
@@ -97,6 +99,20 @@ JSON only:
 
 ```json
 "formatters": [{ "field": "metadata", "type": "json" }]
+```
+
+With `"type": "link"`, the attribute value is rendered as a link to the destination rendered from `to` (see
+[InformationCard links](../components/card/InformationCard.md#links)):
+
+```json
+"formatters": [
+  {
+    "field": "manager",
+    "type": "link",
+    "to": "/accounts/{{ entity.managerId | urlencode }}",
+    "routeDependencies": ["entity.managerId"]
+  }
+]
 ```
 
 ---

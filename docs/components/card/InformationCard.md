@@ -17,12 +17,15 @@ It supports optional icons, loading states, and custom content through slots.
 
 ## **⚙️ Props**
 
-| Prop name   | Type                              | Default     | Description                                                                                           |
-| ----------- | --------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
-| `label`     | `String`                          | `''`        | Text label describing the displayed value                                                             |
-| `value`     | `unknown`                         | `undefined` | Value to display when not in a loading state; a dash is displayed when empty                          |
-| `type`      | `'text'` \| `'json'` \| `'jinja'` | `'text'`    | Rendering type of the value (see [JSON values](#json-values) and [Jinja templates](#jinja-templates)) |
-| `isLoading` | `Boolean`                         | `false`     | Enables the loading state and displays a skeleton placeholder                                         |
+| Prop name           | Type                                          | Default     | Description                                                                                                                        |
+| ------------------- | --------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `label`             | `String`                                      | `''`        | Text label describing the displayed value                                                                                          |
+| `value`             | `unknown`                                     | `undefined` | Value to display when not in a loading state; a dash is displayed when empty                                                       |
+| `type`              | `'text'` \| `'json'` \| `'jinja'` \| `'link'` | `'text'`    | Rendering type of the value (see [JSON values](#json-values), [Jinja templates](#jinja-templates) and [Links](#links))             |
+| `entity`            | `Record<string, unknown> \| null`             | `undefined` | With `type="link"`, entity used as the `to` template context (`{ entity }`)                                                        |
+| `to`                | `String`                                      | `undefined` | With `type="link"`, Nunjucks template of the link destination, rendered with `entity`                                              |
+| `routeDependencies` | `string[]`                                    | `undefined` | With `type="link"`, paths the `to` template needs (e.g. `["entity.managerId"]`); while any is empty the value is displayed as text |
+| `isLoading`         | `Boolean`                                     | `false`     | Enables the loading state and displays a skeleton placeholder                                                                      |
 
 ---
 
@@ -52,6 +55,27 @@ With `type="jinja"`, the value is rendered as a Jinja template in a monospace bl
 
 ```vue
 <InformationCard label="Claims" type="jinja" value='{ "email": {{ payload.email | tojson }} }' />
+```
+
+---
+
+## **🔗 Links**
+
+With `type="link"`, the value is rendered as the label of an [EntityLink](../link/EntityLink.md), which receives
+`entity`, `to` and `routeDependencies`: a click navigates in the single-page application, while `Ctrl`/`Cmd`/middle
+click opens the route in a new tab.
+
+- `to` is a Nunjucks template rendered with `{ entity }`, then trimmed;
+- while a path of `routeDependencies` is empty (`null`, `undefined`, a blank string or an empty array), the value is
+  displayed as plain text, preventing a navigation to a wrongly rendered destination;
+- an empty or blank value (`undefined`, `null`, `''` or only spaces) is displayed as a dash, without link;
+- without `to`, or when `to` does not render a destination starting with a single slash (an empty, relative or other
+  site destination, e.g. `accounts/42`, `\example.com` or `//example.com`), the value is displayed as plain text;
+- rendered values are not URL-encoded: apply the `urlencode` filter to interpolated values, for example
+  `/accounts/{{ entity.managerId | urlencode }}`.
+
+```vue
+<InformationCard label="Manager" type="link" :value="account.manager" :entity="account" to="/accounts/{{ entity.managerId | urlencode }}" :route-dependencies="['entity.managerId']" />
 ```
 
 ---
