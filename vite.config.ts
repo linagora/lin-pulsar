@@ -226,6 +226,10 @@ export default defineConfig({
           __dirname,
           'src/components/avatar/EntityAvatar.vue'
         ),
+        './EntityChip': resolve(
+          __dirname,
+          'src/components/chip/EntityChip.vue'
+        ),
       },
       shared: {
         vue: {
