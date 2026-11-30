@@ -124,7 +124,8 @@ export interface FieldDynamicListSettings extends FieldSettings {
    * Nunjucks template rendered with each fetched element as context, the edited entity being
    * available as `entity`, to build the option value (e.g. "{{ id }}"). When omitted, the element
    * `value` property is used. The rendered value is a string: an entity value given as a number,
-   * such as an integer identifier, is read as a string to match its option.
+   * such as an integer identifier, is read as a string to match its option, and emitted back as a
+   * number, like a number a template made of a single lookup (`{{ id }}`) renders.
    */
   optionValue?: string;
 
@@ -386,7 +387,8 @@ The attribute `name` supports **dot notation** to target values located inside s
 5. Quasar's `map-options` resolves the stored value string to its corresponding label for display
 6. User selects an element from the dropdown → `emit-value` ensures only the `value` string is stored
 7. `localValue` is updated via `v-model` (a string, or an array of strings with `multiple`)
-8. `updateValue()` emits `update:entity` with a new entity object
+8. `updateValue()` emits `update:entity` with a new entity object, each value read from a number (an entity value or
+   a fetched element `value`) being emitted as a number again
 9. If the updated entity changes a value the route template depends on, the **selection is dropped** — a value picked from the previous route does not belong to the new one — and the options are discarded and refetched from page 0
 10. If the update empties a declared dependency, or makes the route render empty, the load is **suspended**: nothing is requested, and the options, the selection and the cursor all survive
 
