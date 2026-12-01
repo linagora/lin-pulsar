@@ -24,6 +24,7 @@
  * LinOpenFactory software.
  */
 
+import type { LinPulsarValueTypes } from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
@@ -63,6 +64,14 @@ export interface ConfirmDialogButtonProps
    * @default {}
    */
   body?: Record<string, unknown>;
+
+  /**
+   * Types of the body values, by the dot-notation path of the context value the template reads (e.g.
+   * `{ 'entity.parentId': 'Long' }` for `'{{ entity.parentId }}'`): a value made of a single lookup of
+   * a typed path is converted to its type (see
+   * [Typed values](../../docs/components/button/FormDialogButton.md#typed-values)).
+   */
+  bodyTypes?: LinPulsarValueTypes;
 
   /**
    * Whether the button is disabled, preventing the confirmation dialog from opening. Either a

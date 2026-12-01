@@ -36,50 +36,66 @@ const mockT = vi.fn((key) => key);
 const mockTranslateOrDefault = vi.fn((defaultValue) => defaultValue);
 
 const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+const mockRenderTypes = vi.fn();
+const mockGetFieldTypes = vi.fn();
 
-vi.mock('@linagora/lin-pulsar-core', () => ({
-  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
-  getHttpClient: () => ({
-    post: mockHttpPost,
-    put: mockHttpPut,
-  }),
-  useScopedI18n: () => ({
-    t: mockT,
-    translateOrDefault: mockTranslateOrDefault,
-  }),
-  useNotify: () => ({
-    Notify: mockNotify,
-  }),
-  useUiDesign: () => ({ ui: () => ({}) }),
-  useNunjucks: () => {
-    function renderString(value, context) {
-      return value
-        .replace(
-          /\{\{ entity\.(\w+) \}\}/g,
-          (_, key) => context.entity?.[key] ?? ''
-        )
-        .replace(
-          /\{\{ parent\.(\w+) \}\}/g,
-          (_, key) => context.parent?.[key] ?? ''
-        );
-    }
-    function render(value, context) {
-      if (typeof value === 'string') {
-        return renderString(value, context);
+vi.mock('@linagora/lin-pulsar-core', async (importOriginal) => {
+  const { getFieldTypes } = await importOriginal();
+
+  return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
+    getFieldTypes: (fields, prefix) => {
+      mockGetFieldTypes(fields, prefix);
+      return getFieldTypes(fields, prefix);
+    },
+    getHttpClient: () => ({
+      post: mockHttpPost,
+      put: mockHttpPut,
+    }),
+    useScopedI18n: () => ({
+      t: mockT,
+      translateOrDefault: mockTranslateOrDefault,
+    }),
+    useNotify: () => ({
+      Notify: mockNotify,
+    }),
+    useUiDesign: () => ({ ui: () => ({}) }),
+    useNunjucks: () => {
+      function renderString(value, context) {
+        return value
+          .replace(
+            /\{\{ entity\.(\w+) \}\}/g,
+            (_, key) => context.entity?.[key] ?? ''
+          )
+          .replace(
+            /\{\{ parent\.(\w+) \}\}/g,
+            (_, key) => context.parent?.[key] ?? ''
+          );
       }
-      if (value !== null && typeof value === 'object') {
-        return Object.fromEntries(
-          Object.entries(value).map(([k, v]) => [k, render(v, context)])
-        );
+      function render(value, context) {
+        if (typeof value === 'string') {
+          return renderString(value, context);
+        }
+        if (value !== null && typeof value === 'object') {
+          return Object.fromEntries(
+            Object.entries(value).map(([k, v]) => [k, render(v, context)])
+          );
+        }
+        return value;
       }
-      return value;
-    }
-    return { renderString, render };
-  },
-  uiEventSubject: {
-    next: vi.fn(),
-  },
-}));
+      return {
+        renderString,
+        render: (value, context, types) => {
+          mockRenderTypes(types);
+          return render(value, context);
+        },
+      };
+    },
+    uiEventSubject: {
+      next: vi.fn(),
+    },
+  };
+});
 
 describe('Test component: FormDialogButton', () => {
   let wrapper;
@@ -317,6 +333,19 @@ describe('Test component: FormDialogButton', () => {
       expect(body.get('file')).toEqual(file);
     });
 
+    it('should ignore the extra body types when multipart is enabled', async () => {
+      wrapper = mountComponent({
+        multipart: true,
+        extraBodyTypes: { 'entity.level': 'Integer' },
+      });
+
+      await wrapper.vm.submitForm({ level: '3' });
+
+      const [, body] = mockHttpPost.mock.calls[0];
+      expect(body.get('level')).toEqual('3');
+      expect(mockRenderTypes).not.toHaveBeenCalled();
+    });
+
     it('should send the form data as multipart body when multipart is enabled with PUT', async () => {
       wrapper = mountComponent({ multipart: true, method: 'PUT' });
       const file = new File(['content'], 'avatar.png', { type: 'image/png' });
@@ -372,6 +401,51 @@ describe('Test component: FormDialogButton', () => {
         name: 'My Export',
         description: '',
         nested: { applicationId: '' },
+      });
+    });
+
+    it('should render the body with the types of the form fields', async () => {
+      const formFields = [
+        { name: 'name', type: 'String', input: 'Text', inputSettings: {} },
+        {
+          name: 'parentId',
+          type: 'Integer',
+          input: 'DynamicList',
+          inputSettings: {},
+        },
+      ];
+      wrapper = mountComponent({ formFields });
+
+      await wrapper.vm.submitForm({ name: 'My Export' });
+
+      expect(mockGetFieldTypes).toHaveBeenCalledWith(formFields, 'entity');
+      expect(mockRenderTypes).toHaveBeenCalledWith({
+        'entity.name': 'String',
+        'entity.parentId': 'Integer',
+      });
+    });
+
+    it('should render the body with the extra body types, taking precedence over the form fields', async () => {
+      wrapper = mountComponent({
+        url: '/entities',
+        body: {
+          parentId: '{{ entity.parentId }}',
+          level: '{{ entity.level }}',
+        },
+        formFields: [
+          { name: 'level', type: 'String', input: 'Text', inputSettings: {} },
+        ],
+        extraBodyTypes: {
+          'entity.parentId': 'Long',
+          'entity.level': 'Integer',
+        },
+      });
+
+      await wrapper.vm.submitForm({ parentId: '12', level: '3' });
+
+      expect(mockRenderTypes).toHaveBeenCalledWith({
+        'entity.level': 'Integer',
+        'entity.parentId': 'Long',
       });
     });
 

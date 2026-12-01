@@ -25,6 +25,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  convertFormData,
   toListValues,
   toTextList,
 } from '../../../src/services/fieldValueService';
@@ -70,6 +71,51 @@ describe('Test service: fieldValueService', () => {
       ['an empty list', []],
     ])('should give back %s as it is', (_, value) => {
       expect(toTextList(value)).toBe(value);
+    });
+  });
+
+  describe('Test function: convertFormData', () => {
+    it('should convert the values to the type of their form field', () => {
+      const fields = [
+        { name: 'name', type: 'String', input: 'Text' },
+        { name: 'parentId', type: 'Long', input: 'DynamicList' },
+        { name: 'ratio', type: 'Double', input: 'Text' },
+        { name: 'active', type: 'Boolean', input: 'Boolean' },
+        { name: 'level', type: 'Integer', input: 'Text' },
+        { name: 'ids', type: 'Long', input: 'DynamicList' },
+        { name: 'note', input: 'Text' },
+      ];
+
+      expect(
+        convertFormData(
+          {
+            name: '01000',
+            parentId: '12',
+            ratio: '12.5',
+            active: 'true',
+            level: '',
+            ids: ['12', '13'],
+            note: '3',
+            other: '4',
+          },
+          fields
+        )
+      ).toEqual({
+        name: '01000',
+        parentId: 12,
+        ratio: 12.5,
+        active: true,
+        level: null,
+        ids: ['12', '13'],
+        note: '3',
+        other: '4',
+      });
+    });
+
+    it('should keep the values without form fields', () => {
+      expect(convertFormData({ level: '3' }, undefined)).toEqual({
+        level: '3',
+      });
     });
   });
 });

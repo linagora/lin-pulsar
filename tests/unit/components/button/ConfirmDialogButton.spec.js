@@ -36,6 +36,8 @@ const mockTranslateOrDefault = vi.fn((defaultValue) => defaultValue);
 
 const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
 
+const mockRenderTypes = vi.fn();
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
   useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   getHttpClient: () => ({
@@ -74,7 +76,13 @@ vi.mock('@linagora/lin-pulsar-core', () => ({
       }
       return value;
     }
-    return { renderString, render };
+    return {
+      renderString,
+      render: (value, context, types) => {
+        mockRenderTypes(types);
+        return render(value, context);
+      },
+    };
   },
   uiEventSubject: {
     next: vi.fn(),
@@ -223,6 +231,19 @@ describe('Test component: ConfirmDialogButton', () => {
         message: 'submitSuccess',
       });
       expect(wrapper.emitted('submitted')).toEqual([[response]]);
+    });
+
+    it('should render the body with the body types', async () => {
+      const bodyTypes = { 'entity.parentId': 'Long' };
+      wrapper = mountComponent({
+        method: 'PUT',
+        body: { parentId: '{{ entity.parentId }}' },
+        bodyTypes,
+      });
+
+      await wrapper.vm.submit();
+
+      expect(mockRenderTypes).toHaveBeenCalledWith(bodyTypes);
     });
 
     it('should send the rendered body with the configured method', async () => {

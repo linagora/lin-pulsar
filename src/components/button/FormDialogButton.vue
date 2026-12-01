@@ -41,6 +41,7 @@
 <script setup lang="ts">
 import type { LinPulsarQBtnProps } from '@linagora/lin-pulsar-core';
 import {
+  getFieldTypes,
   getHttpClient,
   uiEventSubject,
   useNotify,
@@ -141,7 +142,9 @@ function toFormData(formData: Record<string, unknown>): FormData {
  * as Nunjucks templates, or built as multipart form data when `multipart` is enabled, then notifies
  * the user, emits the `submitted` event with the response body returned by the API, and publishes
  * `emitOnSubmit` if configured. The template context exposes `entity`, the configured entity merged
- * with the submitted form data, and `parent`, the parent of the entity.
+ * with the submitted form data, and `parent`, the parent of the entity. The body values are converted
+ * with the types of the form fields and `extraBodyTypes` (see
+ * `docs/components/button/FormDialogButton.md#typed-values`).
  * @param formData - The submitted form data, merged into the entity of the template context.
  * @returns A promise that resolves when the submission handling is complete. The promise rejects
  * when the request fails, so the form dialog stays open for correction.
@@ -154,7 +157,10 @@ async function submitForm(formData: Record<string, unknown>): Promise<void> {
   const requestUrl = renderString(props.url, context);
   const requestBody = props.multipart
     ? toFormData(formData)
-    : render(props.body, context);
+    : render(props.body, context, {
+        ...getFieldTypes(props.formFields, 'entity'),
+        ...props.extraBodyTypes,
+      });
 
   try {
     const { data } =

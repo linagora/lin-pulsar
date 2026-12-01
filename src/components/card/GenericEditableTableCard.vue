@@ -139,6 +139,7 @@ import type {
   UiEvent,
 } from '@linagora/lin-pulsar-core';
 import {
+  getFieldTypes,
   getHttpClient,
   LinPulsarZoneRenderer,
   uiEventSubject,
@@ -160,6 +161,7 @@ import type { GenericTableColumn } from '../../types/ModuleGenericTablePageOptio
 import GenericEntityTable from '../table/GenericEntityTable.vue';
 import ButtonsCard from './ButtonsCard.vue';
 import { useActionAcl } from '../../composables/useActionAcl';
+import { convertFormData } from '../../services/fieldValueService';
 
 /**
  * Name of the column hosting the per-row edit and delete buttons. It matches the action scope column
@@ -186,6 +188,13 @@ const emit = defineEmits<GenericEditableTableCardOutputs>();
  */
 const isEntityResolved = computed(
   () => props.entity === undefined || Object.keys(props.entity).length > 0
+);
+
+/**
+ * Form fields of the edition form dialog: `editFormFields`, or `formFields` when they are not configured.
+ */
+const editionFormFields = computed(
+  () => props.editFormFields ?? props.formFields
 );
 
 const { can } = useActionAcl(
@@ -374,7 +383,8 @@ function openCreateDialog(): void {
 
 /**
  * Creates a new item by posting the submitted form data to the create endpoint, then notifies
- * the user, emits the `created` event and reloads the items.
+ * the user, emits the `created` event with the sent data and reloads the items. The form data values
+ * are converted to the `type` of their form field (see `convertFormData`).
  * @param formData - The submitted form data, sent as the request body.
  * @returns A promise that resolves when the creation handling is complete. The promise rejects
  * when the creation fails, so the form dialog stays open for correction.
@@ -384,10 +394,12 @@ async function createItem(formData: Record<string, unknown>): Promise<void> {
     return;
   }
 
+  const body = convertFormData(formData, props.formFields);
+
   try {
     await getHttpClient().post(
       renderString(props.endpoints.create, nunjucksContext.value),
-      formData
+      body
     );
   } catch (error) {
     Notify({ type: 'negative', message: t('createError') });
@@ -395,7 +407,7 @@ async function createItem(formData: Record<string, unknown>): Promise<void> {
   }
 
   Notify({ type: 'positive', message: t('createSuccess') });
-  emit('created', formData);
+  emit('created', body);
   await loadData();
 }
 
@@ -414,7 +426,7 @@ function openEditDialog(item: Record<string, unknown>): void {
       uiNamespace: localUiNamespace.value,
       i18nScope: `${localI18nScope.value}.EditFormDialog`,
       instanceId: props.instanceId,
-      formFields: props.editFormFields ?? props.formFields,
+      formFields: editionFormFields.value,
       initialFormData: item,
       onSubmit: (formData: Record<string, unknown>) =>
         updateItem(item, formData),
@@ -427,7 +439,9 @@ function openEditDialog(item: Record<string, unknown>): void {
  * emits the `updated` event with the updated item returned by the API and reloads the items.
  * Does nothing when the update endpoint is not configured.
  * When an `updateBody` template is configured, it is rendered with `entity`, `item` and `formData`
- * in the template context and sent as the request body instead of the raw form data.
+ * in the template context and sent as the request body instead of the form data, with the types of
+ * the edition form fields and `extraUpdateBodyTypes`. Otherwise, the form data is sent with its values
+ * converted to the `type` of their edition form field (see `convertFormData`).
  * @param item - The item being edited, available as `item` in the endpoint template context.
  * @param formData - The submitted form data, sent as the request body.
  * @returns A promise that resolves when the update handling is complete. The promise rejects when the
@@ -442,12 +456,15 @@ async function updateItem(
   }
 
   const body = props.updateBody
-    ? render(props.updateBody, {
-        ...nunjucksContext.value,
-        item,
-        formData,
-      })
-    : formData;
+    ? render(
+        props.updateBody,
+        { ...nunjucksContext.value, item, formData },
+        {
+          ...getFieldTypes(editionFormFields.value, 'formData'),
+          ...props.extraUpdateBodyTypes,
+        }
+      )
+    : convertFormData(formData, editionFormFields.value);
 
   let updated: Record<string, unknown>;
 
