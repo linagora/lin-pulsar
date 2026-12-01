@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.3.15](https://github.com/linagora/lin-pulsar/compare/v0.3.14...v0.3.15) (2026-12-01)
+
+
+### Bug Fixes
+
+* send dateFormat only when a date filter is active ([a7b7fde](https://github.com/linagora/lin-pulsar/commit/a7b7fde36603b6daa5e91072552730988bf34140))
+
 ### [0.3.14](https://github.com/linagora/lin-pulsar/compare/v0.3.13...v0.3.14) (2026-12-01)
 
 
