@@ -29,6 +29,7 @@ configuration: no dedicated component is needed to expose a custom entity action
 | `url`                | `String`                            | —        | Request URL, defined as a Nunjucks template                                                                                                                                              |
 | `method`             | `'POST' \| 'PUT'`                   | `'POST'` | HTTP method used to send the request                                                                                                                                                     |
 | `body`               | `Record<string, unknown>`           | `{}`     | JSON payload sent as the request body. Every nested string property is a Nunjucks template. Ignored when `multipart` is enabled                                                          |
+| `extraBodyTypes`     | `Record<string, string>`            | —        | Types of the body values that are not form fields, by the path the template reads (e.g. `{ "entity.parentId": "Long" }`). See [Typed values](#typed-values)                              |
 | `multipart`          | `Boolean`                           | `false`  | Sends the submitted form data as a `multipart/form-data` body, one part per non-empty form field, instead of the JSON `body` — required to upload a file selected through a `File` field |
 | `formFields`         | `LinPulsarAttributeConfiguration[]` | —        | Form fields rendered in the form dialog (see `FormDialog`)                                                                                                                               |
 | `entity`             | `Record<string, unknown> \| null`   | —        | Entity associated with the current context, provided to the Nunjucks context. Injected by the hosting zone                                                                               |
@@ -59,6 +60,53 @@ so templates can read both the current context and the user input through the sa
 
 A property reduced to a single lookup, such as `tags: '{{ entity.tags }}'`, sends the value it reads as is, an array or
 an object included, rather than its text: this is how a field holding a list, such as a grouped dynamic list, is sent.
+
+#### Typed values
+
+A rendered template is always a string: `'{{ entity.parentId }}'` sends `"12"`, even when `parentId` is the number
+`12`. A body value made of a single `{{ entity.<field> }}` lookup of a form field, whatever its key, is therefore
+converted to the `type` of that field:
+
+| Field `type`                 | Sent value                                      |
+| ---------------------------- | ----------------------------------------------- |
+| `Integer`, `Long`            | a whole number (`"12"` → `12`)                  |
+| `Float`, `Double`            | a number (`"12.5"` → `12.5`)                    |
+| `Boolean`                    | a boolean (`"true"` → `true`)                   |
+| `String`, any other, no type | the rendered string (`"01000"` stays `"01000"`) |
+
+The type names are the backend ones, matched case-insensitively. For a converted type, an empty value is sent as
+`null`, and a value that is not of the type (`"12.5"` for an `Integer`, `"yes"` for a `Boolean`) is sent as the
+rendered string, for the API to reject it. An `Integer` or a `Long` that JavaScript cannot represent exactly (beyond
+`9007199254740991`) is sent as the rendered string too, so that it is never rounded: a large `Long` identifier may
+therefore be sent as a string. Any other template stays a string: a lookup of a value that is neither a form field nor
+typed in `extraBodyTypes` (see below), an expression, a filter (`'{{ entity.parentId | default("") }}'`) or a template
+mixing text. Type an identifier as `Integer`, `Long` or `String`, never as `Float` or `Double`, which may round a large
+value.
+
+```json
+{
+  "body": { "parentId": "{{ entity.parentId }}" },
+  "formFields": [{ "name": "parentId", "type": "Long", "input": "DynamicList" }]
+}
+```
+
+sends `{ "parentId": 12 }`, or `{ "parentId": null }` when no parent is selected.
+
+A value that is not a form field, such as an identifier read from the entity, is typed through `extraBodyTypes`, by
+the path the template reads. These types are converted the same way, and take precedence over the type of a form field
+read at the same path:
+
+```json
+{
+  "body": { "name": "{{ entity.name }}", "parentId": "{{ entity.parentId }}" },
+  "formFields": [{ "name": "name", "type": "String", "input": "Text" }],
+  "extraBodyTypes": { "entity.parentId": "Long" }
+}
+```
+
+> **Note:** this conversion applies to `FormDialogButton`, and so to the edition of `EntityProfilePanel`
+> (`extraUpdateBodyTypes`), and to the `updateBody` of `GenericEditableTableCard`. `ConfirmDialogButton` does not convert
+> its `body`: `'{{ entity.parentId }}'` is sent as `"12"` there.
 
 When the button targets an entity owned by another one (e.g. a role of an application), the owner is
 provided through the `parent` prop and stays untouched by the form values:
