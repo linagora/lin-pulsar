@@ -178,6 +178,12 @@ export interface EntityProfilePanelProps extends CommonComponentProps {
    * default body `{}`, which sends none of the submitted form values.
    */
   updateBody?: Record<string, unknown>;
+  /**
+   * Types of the `updateBody` values that are not form fields, by the dot-notation path of the
+   * context value the template reads (e.g. `{ 'entity.parentId': 'Long' }`). Forwarded to
+   * FormDialogButton as its `extraBodyTypes`.
+   */
+  extraUpdateBodyTypes?: Record<string, string>;
 }
 
 /**

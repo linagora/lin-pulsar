@@ -244,6 +244,7 @@
             v-if="updateEndpoint"
             :url="updateEndpoint"
             :body="updateBody"
+            :extra-body-types="extraUpdateBodyTypes"
             method="PUT"
             :entity="entity"
             :form-fields="formFields"

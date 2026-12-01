@@ -139,6 +139,7 @@ import type {
   UiEvent,
 } from '@linagora/lin-pulsar-core';
 import {
+  getFieldTypes,
   getHttpClient,
   LinPulsarZoneRenderer,
   uiEventSubject,
@@ -372,7 +373,9 @@ function openEditDialog(item: Record<string, unknown>): void {
  * emits the `updated` event with the updated item returned by the API and reloads the items.
  * Does nothing when the update endpoint is not configured.
  * When an `updateBody` template is configured, it is rendered with `entity`, `item` and `formData`
- * in the template context and sent as the request body instead of the raw form data.
+ * in the template context and sent as the request body instead of the raw form data. Its values
+ * made of a single `{{ formData.<field> }}` lookup of an edition form field are converted to the
+ * `type` of that field, and those typed in `extraUpdateBodyTypes` are converted the same way.
  * @param item - The item being edited, available as `item` in the endpoint template context.
  * @param formData - The submitted form data, sent as the request body.
  * @returns A promise that resolves when the update handling is complete. The promise rejects when the
@@ -387,11 +390,17 @@ async function updateItem(
   }
 
   const body = props.updateBody
-    ? render(props.updateBody, {
-        ...nunjucksContext.value,
-        item,
-        formData,
-      })
+    ? render(
+        props.updateBody,
+        { ...nunjucksContext.value, item, formData },
+        {
+          ...getFieldTypes(
+            props.editFormFields ?? props.formFields,
+            'formData'
+          ),
+          ...props.extraUpdateBodyTypes,
+        }
+      )
     : formData;
 
   let updated: Record<string, unknown>;

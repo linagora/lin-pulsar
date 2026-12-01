@@ -35,48 +35,80 @@ const mockHttpPut = vi.fn(() => Promise.resolve({ data: {} }));
 const mockT = vi.fn((key) => key);
 const mockTranslateOrDefault = vi.fn((defaultValue) => defaultValue);
 
-vi.mock('@linagora/lin-pulsar-core', () => ({
-  getHttpClient: () => ({
-    post: mockHttpPost,
-    put: mockHttpPut,
-  }),
-  useScopedI18n: () => ({
-    t: mockT,
-    translateOrDefault: mockTranslateOrDefault,
-  }),
-  useNotify: () => ({
-    Notify: mockNotify,
-  }),
-  useUiDesign: () => ({ ui: () => ({}) }),
-  useNunjucks: () => {
-    function renderString(value, context) {
-      return value
-        .replace(
-          /\{\{ entity\.(\w+) \}\}/g,
-          (_, key) => context.entity?.[key] ?? ''
-        )
-        .replace(
-          /\{\{ parent\.(\w+) \}\}/g,
-          (_, key) => context.parent?.[key] ?? ''
-        );
-    }
-    function render(value, context) {
-      if (typeof value === 'string') {
-        return renderString(value, context);
+const mockRenderTypes = vi.fn();
+const mockGetFieldTypes = vi.fn();
+
+vi.mock('@linagora/lin-pulsar-core', async (importOriginal) => {
+  const { convertValue, getFieldTypes } = await importOriginal();
+
+  /**
+   * Converts the output of a template made of a single lookup of a typed path, like the core `render`.
+   * @param template - The rendered template.
+   * @param output - The output of the template.
+   * @param types - The value types, by path.
+   * @returns The converted output.
+   */
+  function convert(template, output, types) {
+    const path = /^\{\{ ([\w.]+) \}\}$/.exec(template)?.[1];
+    return path && types?.[path] ? convertValue(output, types[path]) : output;
+  }
+
+  return {
+    getFieldTypes: (fields, prefix) => {
+      mockGetFieldTypes(fields, prefix);
+      return getFieldTypes(fields, prefix);
+    },
+    getHttpClient: () => ({
+      post: mockHttpPost,
+      put: mockHttpPut,
+    }),
+    useScopedI18n: () => ({
+      t: mockT,
+      translateOrDefault: mockTranslateOrDefault,
+    }),
+    useNotify: () => ({
+      Notify: mockNotify,
+    }),
+    useUiDesign: () => ({ ui: () => ({}) }),
+    useNunjucks: () => {
+      function renderString(value, context) {
+        return value
+          .replace(
+            /\{\{ entity\.(\w+) \}\}/g,
+            (_, key) => context.entity?.[key] ?? ''
+          )
+          .replace(
+            /\{\{ parent\.(\w+) \}\}/g,
+            (_, key) => context.parent?.[key] ?? ''
+          );
       }
-      if (value !== null && typeof value === 'object') {
-        return Object.fromEntries(
-          Object.entries(value).map(([k, v]) => [k, render(v, context)])
-        );
+      function render(value, context, types) {
+        if (typeof value === 'string') {
+          return convert(value, renderString(value, context), types);
+        }
+        if (value !== null && typeof value === 'object') {
+          return Object.fromEntries(
+            Object.entries(value).map(([k, v]) => [
+              k,
+              render(v, context, types),
+            ])
+          );
+        }
+        return value;
       }
-      return value;
-    }
-    return { renderString, render };
-  },
-  uiEventSubject: {
-    next: vi.fn(),
-  },
-}));
+      return {
+        renderString,
+        render: (value, context, types) => {
+          mockRenderTypes(types);
+          return render(value, context, types);
+        },
+      };
+    },
+    uiEventSubject: {
+      next: vi.fn(),
+    },
+  };
+});
 
 describe('Test component: FormDialogButton', () => {
   let wrapper;
@@ -369,6 +401,80 @@ describe('Test component: FormDialogButton', () => {
         name: 'My Export',
         description: '',
         nested: { applicationId: '' },
+      });
+    });
+
+    it('should render the body with the types of the form fields', async () => {
+      const formFields = [
+        { name: 'name', type: 'String', input: 'Text', inputSettings: {} },
+        {
+          name: 'parentId',
+          type: 'Integer',
+          input: 'DynamicList',
+          inputSettings: {},
+        },
+      ];
+      wrapper = mountComponent({ formFields });
+
+      await wrapper.vm.submitForm({ name: 'My Export' });
+
+      expect(mockGetFieldTypes).toHaveBeenCalledWith(formFields, 'entity');
+      expect(mockRenderTypes).toHaveBeenCalledWith({
+        'entity.name': 'String',
+        'entity.parentId': 'Integer',
+      });
+    });
+
+    it('should send the body values converted to the extra body types', async () => {
+      wrapper = mountComponent({
+        url: '/entities',
+        body: {
+          parentId: '{{ entity.parentId }}',
+          level: '{{ entity.level }}',
+        },
+        formFields: [
+          { name: 'level', type: 'String', input: 'Text', inputSettings: {} },
+        ],
+        extraBodyTypes: {
+          'entity.parentId': 'Long',
+          'entity.level': 'Integer',
+        },
+      });
+
+      await wrapper.vm.submitForm({ parentId: '12', level: '3' });
+
+      expect(mockHttpPost).toHaveBeenCalledWith('/entities', {
+        parentId: 12,
+        level: 3,
+      });
+    });
+
+    it('should send the body values converted to the types of the form fields', async () => {
+      const formFields = [
+        { name: 'name', type: 'String', input: 'Text', inputSettings: {} },
+        {
+          name: 'parentId',
+          type: 'Long',
+          input: 'DynamicList',
+          inputSettings: {},
+        },
+      ];
+      wrapper = mountComponent({
+        url: '/entities',
+        body: { name: '{{ entity.name }}', parentId: '{{ entity.parentId }}' },
+        formFields,
+      });
+
+      await wrapper.vm.submitForm({ name: '01000', parentId: '12' });
+      await wrapper.vm.submitForm({ name: '01000', parentId: '' });
+
+      expect(mockHttpPost).toHaveBeenNthCalledWith(1, '/entities', {
+        name: '01000',
+        parentId: 12,
+      });
+      expect(mockHttpPost).toHaveBeenNthCalledWith(2, '/entities', {
+        name: '01000',
+        parentId: null,
       });
     });
 
