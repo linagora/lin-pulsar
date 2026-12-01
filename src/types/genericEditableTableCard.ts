@@ -27,6 +27,7 @@
 import type {
   AclConfig,
   LinPulsarAttributeConfiguration,
+  LinPulsarValueTypes,
 } from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps } from './common';
 import type {
@@ -132,9 +133,20 @@ export interface GenericEditableTableCardProps extends CommonComponentProps {
    * sent. When omitted, the submitted form data is sent as-is. Every nested string property is
    * rendered as a Nunjucks template with a context containing `entity`, `item` (the row being
    * edited) and `formData` (the submitted form data). A string property holding a single dotted
-   * lookup resolving to a plain object is replaced by that object.
+   * lookup resolving to a plain object is replaced by that object. A value made of a single
+   * `{{ formData.<field> }}` lookup of an edition form field (`editFormFields`, or `formFields` when
+   * omitted) is converted to the `type` of that field (see [Typed values](../../docs/components/button/FormDialogButton.md#typed-values)).
    */
   updateBody?: Record<string, unknown>;
+
+  /**
+   * Types of the `updateBody` values that are not edition form fields, by the dot-notation path of
+   * the context value the template reads (e.g. `{ 'item.parentId': 'Long' }` for
+   * `'{{ item.parentId }}'`). They are converted like the form fields, and take precedence over the
+   * type of a form field read at the same path. Only used with `updateBody`: without it, the form
+   * data is sent with its values converted to the `type` of their edition form field.
+   */
+  extraUpdateBodyTypes?: LinPulsarValueTypes;
 
   /**
    * API endpoints used to fetch, create, update and delete items.

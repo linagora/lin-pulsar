@@ -24,6 +24,8 @@
  * LinOpenFactory software.
  */
 
+import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core';
+import { convertValue, getFieldTypes } from '@linagora/lin-pulsar-core';
 import type { FieldListValue } from '../types/field';
 
 /**
@@ -56,4 +58,26 @@ export function toTextList(value: unknown): string[] {
   return value.every((item): item is string => typeof item === 'string')
     ? value
     : value.filter((item) => item != null).map(String);
+}
+
+/**
+ * Converts the values of submitted form data to the `type` of their form field, like a body value made of a single
+ * lookup of a form field (see [Typed values](../../docs/components/button/FormDialogButton.md#typed-values)). The
+ * values that are not strings, such as numbers or arrays, and those of a field without a type are kept as they are.
+ * @param formData - The submitted form data, by field name.
+ * @param fields - The form fields the data was submitted from.
+ * @returns A copy of the form data, its values converted to the type of their field.
+ */
+export function convertFormData(
+  formData: Record<string, unknown>,
+  fields: LinPulsarAttributeConfiguration[] | undefined
+): Record<string, unknown> {
+  const types = getFieldTypes(fields);
+
+  return Object.fromEntries(
+    Object.entries(formData).map(([name, value]) => [
+      name,
+      convertValue(value, types[name]),
+    ])
+  );
 }

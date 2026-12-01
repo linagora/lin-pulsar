@@ -27,6 +27,7 @@
 import type {
   AclConfig,
   LinPulsarAttributeConfiguration,
+  LinPulsarValueTypes,
 } from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps } from './common';
 import type { AvatarOptions } from './diceBear';
@@ -189,6 +190,13 @@ export interface EntityProfilePanelProps extends CommonComponentProps {
    * the panel. No ACL allows every action.
    */
   acl?: AclConfig;
+
+  /**
+   * Types of the `updateBody` values that are not form fields, by the dot-notation path of the
+   * context value the template reads (e.g. `{ 'entity.parentId': 'Long' }`). Forwarded to
+   * FormDialogButton as its `extraBodyTypes` (see [Typed values](../../docs/components/button/FormDialogButton.md#typed-values)).
+   */
+  extraUpdateBodyTypes?: LinPulsarValueTypes;
 }
 
 /**

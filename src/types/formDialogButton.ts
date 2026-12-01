@@ -24,7 +24,10 @@
  * LinOpenFactory software.
  */
 
-import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core';
+import type {
+  LinPulsarAttributeConfiguration,
+  LinPulsarValueTypes,
+} from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
@@ -71,10 +74,21 @@ export interface FormDialogButtonProps
   /**
    * JSON payload sent as the request body. Every nested string property is rendered as a Nunjucks
    * template with a context containing `entity` (the configured entity merged with the submitted
-   * form data) and `parent`. Ignored when `multipart` is enabled.
+   * form data) and `parent`. A value made of a single `{{ entity.<field> }}` lookup of a form field
+   * is converted to the `type` of that field (see [Typed values](../../docs/components/button/FormDialogButton.md#typed-values)).
+   * Ignored when `multipart` is enabled.
    * @default {}
    */
   body?: Record<string, unknown>;
+
+  /**
+   * Types of the body values that are not form fields, by the dot-notation path of the context value
+   * the template reads (e.g. `{ 'entity.parentId': 'Long' }` for `'{{ entity.parentId }}'`). They are
+   * converted like the form fields, and take precedence over the type of a form field read at the
+   * same path (see [Typed values](../../docs/components/button/FormDialogButton.md#typed-values)). Ignored when
+   * `multipart` is enabled, like `body`.
+   */
+  extraBodyTypes?: LinPulsarValueTypes;
 
   /**
    * Whether the submitted form data is sent as a `multipart/form-data` body, one part per form

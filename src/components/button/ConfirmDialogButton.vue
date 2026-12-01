@@ -147,14 +147,19 @@ function openDialog(): void {
 
 /**
  * Sends the configured request once the user has confirmed, with the URL and body rendered as
- * Nunjucks templates, then notifies the user, emits the `submitted` event with the response body
+ * Nunjucks templates, the body values being converted to their `bodyTypes`, then notifies the user,
+ * emits the `submitted` event with the response body
  * returned by the API, publishes `emitOnSubmit` if configured, and starts waiting for the end of the job when
  * `waitForCompletion` is configured, without waiting for it. On failure, notifies the user and emits nothing. The
  * dialog closes either way.
  * @returns A promise that resolves when the submission handling is complete.
  */
 async function submit(): Promise<void> {
-  const requestBody = render(props.body, templateContext.value);
+  const requestBody = render(
+    props.body,
+    templateContext.value,
+    props.bodyTypes
+  );
   let data: unknown;
 
   try {
