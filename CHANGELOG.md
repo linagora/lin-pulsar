@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.3.14](https://github.com/linagora/lin-pulsar/compare/v0.3.13...v0.3.14) (2026-12-01)
+
+
+### Features
+
+* configure the default sort of the generic tables ([b6669d7](https://github.com/linagora/lin-pulsar/commit/b6669d7c7cb2cecab43d6f3cbd447198255754db))
+
 ### [0.3.13](https://github.com/linagora/lin-pulsar/compare/v0.3.12...v0.3.13) (2026-12-01)
 
 
