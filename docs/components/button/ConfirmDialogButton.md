@@ -31,6 +31,7 @@ confirmation, such as deleting the entity of a table row.
 | `url`               | `String`                          | —       | Request URL, defined as a Nunjucks template                                                                                                                                      |
 | `method`            | `'DELETE' \| 'POST' \| 'PUT'`     | —       | HTTP method used to send the request                                                                                                                                             |
 | `body`              | `Record<string, unknown>`         | `{}`    | JSON payload sent as the request body. Every nested string property is a Nunjucks template. Omitted when empty                                                                   |
+| `bodyTypes`         | `LinPulsarValueTypes`             | —       | Types of the body values, by the path the template reads (e.g. `{ "entity.parentId": "Long" }`). See [Typed values](#typed-values)                                               |
 | `entity`            | `Record<string, unknown> \| null` | —       | Entity associated with the current context, provided to the Nunjucks context. Injected by the hosting zone                                                                       |
 | `parent`            | `Record<string, unknown> \| null` | —       | Parent of the entity (e.g. the application owning a role), provided to the Nunjucks context                                                                                      |
 | `disable`           | `String \| Boolean`               | `false` | Disables the button, preventing the dialog from opening. A string is a Nunjucks template rendered with the entity and its parent, disabling the button when it renders to `true` |
@@ -69,6 +70,21 @@ provided through the `parent` prop:
 ```
 
 The component works when `entity` is `null`: templates are then rendered with an empty entity.
+
+#### Typed values
+
+A body value is sent as the string its template renders to: `'{{ entity.parentId }}'` sends `"12"`. A value made of a
+single lookup of a path typed in `bodyTypes` is converted to that type, following the rules of
+[FormDialogButton](./FormDialogButton.md#typed-values):
+
+```json
+{
+  "body": { "parentId": "{{ entity.parentId }}" },
+  "bodyTypes": { "entity.parentId": "Long" }
+}
+```
+
+sends `{ "parentId": 12 }`.
 
 ### Waiting for the end of a job
 
