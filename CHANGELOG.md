@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.3.13](https://github.com/linagora/lin-pulsar/compare/v0.3.12...v0.3.13) (2026-12-01)
+
+
+### Features
+
+* **entity-link:** render the slot as label and plain text on an empty or external destination ([b794bd4](https://github.com/linagora/lin-pulsar/commit/b794bd4bdaa73a8453d1bfe439be51445e943af2))
+* **information-card:** support links like EntityLink ([69c8167](https://github.com/linagora/lin-pulsar/commit/69c81673963e25eec9933ecf28d5ad718131cb18))
+
 ### [0.3.12](https://github.com/linagora/lin-pulsar/compare/v0.3.11...v0.3.12) (2026-11-30)
 
 
