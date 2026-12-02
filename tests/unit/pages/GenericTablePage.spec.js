@@ -24,7 +24,11 @@
  * LinOpenFactory software.
  */
 
-import { getEntities, LinPulsarFilterSet } from '@linagora/lin-pulsar-core';
+import {
+  getEntities,
+  LinPulsarFilterSet,
+  uiEventSubject,
+} from '@linagora/lin-pulsar-core';
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GenericTablePage from '../../../src/pages/GenericTablePage.vue';
@@ -39,6 +43,9 @@ const mockRoute = {
 };
 
 const mockNotify = vi.fn();
+const { mockSaveUserPreference } = vi.hoisted(() => ({
+  mockSaveUserPreference: vi.fn(),
+}));
 const mockHasZoneEntries = vi.fn(() => false);
 const baseModuleOptions = {
   idKey: 'id',
@@ -140,6 +147,7 @@ vi.mock('@linagora/lin-pulsar-core', () => ({
   }),
   useUiDesign: () => ({ ui: () => ({}) }),
   useLinPulsarUserPreference: vi.fn(() => ({
+    saveUserPreference: mockSaveUserPreference,
     userPreferenceStore: {
       userPreferences: {
         'unused.key': 'test',
@@ -777,6 +785,112 @@ describe('Test component: GenericTablePage', () => {
       expect(wrapper.vm.favorites).toEqual([
         LinPulsarFilterSet.fromString('2', 'Test', 'name=value'),
       ]);
+    });
+  });
+
+  describe('Test function: openCreateFavoriteDialog', () => {
+    it('should reject a blank favorite name through the form pattern', () => {
+      wrapper.vm.openCreateFavoriteDialog();
+
+      const { formFields } = uiEventSubject.next.mock.calls[0][0].data;
+      const pattern = new RegExp(formFields[0].inputSettings.pattern);
+
+      expect(pattern.test('   ')).toBe(false);
+      expect(pattern.test(' fav ')).toBe(true);
+    });
+  });
+
+  describe('Test function: openRenameFavoriteDialog', () => {
+    const favorite = new LinPulsarFilterSet('2', 'Test', [
+      new MockLinPulsarFilter('name', 'text', {}, ['lk_*Dev*']),
+    ]);
+
+    /**
+     * Opens the rename dialog of a favorite and returns the emitted dialog data.
+     * @param favoriteToRename - The favorite to rename, the shared one by default.
+     * @returns The data of the form dialog event.
+     */
+    function openDialog(favoriteToRename = favorite) {
+      wrapper.vm.openRenameFavoriteDialog(favoriteToRename);
+      return uiEventSubject.next.mock.calls[0][0].data;
+    }
+
+    it('should reject a blank favorite name through the form pattern', () => {
+      const { formFields } = openDialog();
+      const pattern = new RegExp(formFields[0].inputSettings.pattern);
+
+      expect(pattern.test('   ')).toBe(false);
+      expect(pattern.test(' fav ')).toBe(true);
+    });
+
+    it('should keep the stored value of the favorite instead of the current filters', () => {
+      wrapper.vm.filters = [
+        new MockLinPulsarFilter('name', 'text', {}, ['lk_*Sup*']),
+      ];
+      const { onSubmit } = openDialog();
+
+      onSubmit({ favoriteName: ' Renamed ' });
+
+      expect(mockSaveUserPreference).toHaveBeenCalledWith(
+        'ui.test-instance-id.favorites.2',
+        JSON.stringify({
+          id: '2',
+          label: 'Renamed',
+          value: 'name=value',
+        })
+      );
+      expect(mockNotify).toHaveBeenCalledWith({
+        type: 'positive',
+        message: 'RenameFavoriteNotifyMessage',
+      });
+    });
+
+    it('should keep the stored value of the favorite when no filter is applied', () => {
+      wrapper.vm.filters = [];
+      const { onSubmit } = openDialog();
+
+      onSubmit({ favoriteName: 'Renamed' });
+
+      expect(mockSaveUserPreference).toHaveBeenCalledWith(
+        'ui.test-instance-id.favorites.2',
+        JSON.stringify({
+          id: '2',
+          label: 'Renamed',
+          value: 'name=value',
+        })
+      );
+    });
+
+    it('should allow renaming a favorite to its current name', () => {
+      const { onSubmit } = openDialog();
+
+      onSubmit({ favoriteName: 'Test' });
+
+      expect(mockSaveUserPreference).toHaveBeenCalledTimes(1);
+      expect(mockNotify).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'negative' })
+      );
+    });
+
+    it('should not save a favorite whose preference no longer exists', () => {
+      const { onSubmit } = openDialog(new LinPulsarFilterSet('3', 'Gone', []));
+
+      onSubmit({ favoriteName: 'Renamed' });
+
+      expect(mockSaveUserPreference).not.toHaveBeenCalled();
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
+    it('should refuse the name of another favorite', () => {
+      const { onSubmit } = openDialog(new LinPulsarFilterSet('3', 'Other', []));
+
+      onSubmit({ favoriteName: 'Test' });
+
+      expect(mockSaveUserPreference).not.toHaveBeenCalled();
+      expect(mockNotify).toHaveBeenCalledWith({
+        type: 'negative',
+        message: 'RenameFavoriteDialog.duplicateName',
+      });
     });
   });
 
