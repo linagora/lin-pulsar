@@ -23,23 +23,24 @@ action buttons, dialogs, and confirmation flows.
 
 ## **⚙️ Props**
 
-| Prop name          | Type                                | Default    | Description                                                                                                                                                                       |
-| ------------------ | ----------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `columns`          | `QTableColumn[]`                    | —          | Columns of the table. Labels are translated through the component i18n scope                                                                                                      |
-| `defaultSort`      | `GenericTableDefaultSort`           | —          | Initial sort of the table, kept until the user sorts a column. Without it, no `sort` parameter is sent (see [Sorting](#sorting))                                                  |
-| `formFields`       | `LinPulsarAttributeConfiguration[]` | `[]`       | Form fields rendered in the creation and edition form dialogs (see `FormDialog`). Optional when `readOnly` is `true` or when neither `create` nor `update` endpoint is configured |
-| `editFormFields`   | `LinPulsarAttributeConfiguration[]` | —          | Form fields rendered in the edition form dialog instead of `formFields` when configured                                                                                           |
-| `updateBody`       | `Record<string, unknown>`           | `formData` | Nunjucks template replacing the update request body, rendered with `entity`, `item` and `formData`                                                                                |
-| `endpoints`        | `GenericEditableTableCardEndpoints` | —          | Nunjucks templates of the `find`, `create`, `update` and `delete` endpoints                                                                                                       |
-| `entity`           | `Record<string, unknown>`           | `{}`       | Entity owning the collection, provided to the Nunjucks context. Injected by the hosting zone                                                                                      |
-| `rowKey`           | `String`                            | `'id'`     | Name of the row property used as unique row key                                                                                                                                   |
-| `readOnly`         | `Boolean`                           | `false`    | When `true`, hides all action buttons (add, edit, delete) and renders the card in read-only mode                                                                                  |
-| `enableActions`    | `Boolean`                           | `true`     | When `false`, hides the `ButtonsCard` in the card header (add button, header slots and zone renderer)                                                                             |
-| `enableRowActions` | `Boolean`                           | `true`     | When `false`, hides the entire row actions column (edit button, delete button, row slots and zone renderer)                                                                       |
-| `reloadOn`         | `String[]`                          | —          | Event keys reloading the items when they are emitted through the UI event subject                                                                                                 |
-| `instanceId`       | `String`                            | —          | Instance identifier passed to the form dialog fields (e.g. API validation rules)                                                                                                  |
-| `uiNamespace`      | `String`                            | —          | Base UI namespace used for design system customization                                                                                                                            |
-| `i18nScope`        | `String`                            | —          | Identifier used to scope translations                                                                                                                                             |
+| Prop name              | Type                                | Default    | Description                                                                                                                                                                                                                         |
+| ---------------------- | ----------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columns`              | `QTableColumn[]`                    | —          | Columns of the table. Labels are translated through the component i18n scope                                                                                                                                                        |
+| `defaultSort`          | `GenericTableDefaultSort`           | —          | Initial sort of the table, kept until the user sorts a column. Without it, no `sort` parameter is sent (see [Sorting](#sorting))                                                                                                    |
+| `formFields`           | `LinPulsarAttributeConfiguration[]` | `[]`       | Form fields rendered in the creation and edition form dialogs (see `FormDialog`). Optional when `readOnly` is `true` or when neither `create` nor `update` endpoint is configured                                                   |
+| `editFormFields`       | `LinPulsarAttributeConfiguration[]` | —          | Form fields rendered in the edition form dialog instead of `formFields` when configured                                                                                                                                             |
+| `updateBody`           | `Record<string, unknown>`           | `formData` | Nunjucks template replacing the update request body, rendered with `entity`, `item` and `formData`                                                                                                                                  |
+| `extraUpdateBodyTypes` | `Record<string, string>`            | —          | Types of the `updateBody` values that are not edition form fields, by the path the template reads (e.g. `{ "item.parentId": "Long" }`). Only used with `updateBody`. See [Typed values](../button/FormDialogButton.md#typed-values) |
+| `endpoints`            | `GenericEditableTableCardEndpoints` | —          | Nunjucks templates of the `find`, `create`, `update` and `delete` endpoints                                                                                                                                                         |
+| `entity`               | `Record<string, unknown>`           | `{}`       | Entity owning the collection, provided to the Nunjucks context. Injected by the hosting zone                                                                                                                                        |
+| `rowKey`               | `String`                            | `'id'`     | Name of the row property used as unique row key                                                                                                                                                                                     |
+| `readOnly`             | `Boolean`                           | `false`    | When `true`, hides all action buttons (add, edit, delete) and renders the card in read-only mode                                                                                                                                    |
+| `enableActions`        | `Boolean`                           | `true`     | When `false`, hides the `ButtonsCard` in the card header (add button, header slots and zone renderer)                                                                                                                               |
+| `enableRowActions`     | `Boolean`                           | `true`     | When `false`, hides the entire row actions column (edit button, delete button, row slots and zone renderer)                                                                                                                         |
+| `reloadOn`             | `String[]`                          | —          | Event keys reloading the items when they are emitted through the UI event subject                                                                                                                                                   |
+| `instanceId`           | `String`                            | —          | Instance identifier passed to the form dialog fields (e.g. API validation rules)                                                                                                                                                    |
+| `uiNamespace`          | `String`                            | —          | Base UI namespace used for design system customization                                                                                                                                                                              |
+| `i18nScope`            | `String`                            | —          | Identifier used to scope translations                                                                                                                                                                                               |
 
 ### Endpoints
 
@@ -230,7 +231,16 @@ See [Generic Pages](../../generic-pages.md) for how to register a component in a
 - When an `updateBody` template is configured, it **fully replaces** the request body: it is rendered
   with `entity`, `item` and `formData` in the context, and only the properties declared in the
   template are sent — anything else from the form data is left out. A string property holding a
-  single dotted lookup resolving to a plain object or an array is replaced by that value
+  single dotted lookup resolving to a plain object or an array is replaced by that value. A value
+  made of a single `{{ formData.<field> }}` lookup of an edition form field is converted to the
+  `type` of that field (`Integer` or `Long` give a whole number, `Float` or `Double` a number,
+  `Boolean` a boolean, an empty value `null`; a value not of the type, an integer too large to be
+  exact, or any other type keeps the string). The values that are not edition form fields, such as
+  `{{ item.parentId }}`, are typed through `extraUpdateBodyTypes`
+  (`{ "item.parentId": "Long" }`), as in
+  [`FormDialogButton`](../button/FormDialogButton.md#typed-values). Without `updateBody`, nothing is
+  converted: the form data is sent as-is and `extraUpdateBodyTypes` is ignored. The created items
+  are never converted
 - On success: positive notification, `updated` event, items reload, dialog closes
 - On failure: negative notification, the dialog stays open for correction
 

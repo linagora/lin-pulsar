@@ -238,6 +238,20 @@ describe('Test component: EntityProfilePanel', () => {
     });
   });
 
+  describe('Test props: extraUpdateBodyTypes', () => {
+    it('should use default value', () => {
+      expect(wrapper.vm.extraUpdateBodyTypes).toBeUndefined();
+    });
+
+    it('should use provided value', async () => {
+      const extraUpdateBodyTypes = { 'entity.parentId': 'Long' };
+
+      await wrapper.setProps({ extraUpdateBodyTypes });
+
+      expect(wrapper.vm.extraUpdateBodyTypes).toEqual(extraUpdateBodyTypes);
+    });
+  });
+
   describe('Test computed: localUiNamespace', () => {
     it('should build the namespace from uiNamespace', () => {
       expect(wrapper.vm.localUiNamespace).toBe(

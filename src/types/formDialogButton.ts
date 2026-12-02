@@ -70,10 +70,22 @@ export interface FormDialogButtonProps extends CommonComponentProps {
   /**
    * JSON payload sent as the request body. Every nested string property is rendered as a Nunjucks
    * template with a context containing `entity` (the configured entity merged with the submitted
-   * form data) and `parent`. Ignored when `multipart` is enabled.
+   * form data) and `parent`. A value made of a single `{{ entity.<field> }}` lookup of a form field
+   * is converted to the `type` of that field: `Integer` or `Long` give a whole number, `Float` or
+   * `Double` a number, `Boolean` a boolean, an empty value `null`; a value not of the type, an
+   * integer too large to be exact, or any other type keeps the string. Ignored when `multipart` is
+   * enabled.
    * @default {}
    */
   body?: Record<string, unknown>;
+
+  /**
+   * Types of the body values that are not form fields, by the dot-notation path of the context value
+   * the template reads (e.g. `{ 'entity.parentId': 'Long' }` for `'{{ entity.parentId }}'`). They are
+   * converted like the form fields (see `body`), and take precedence over the type of a form field
+   * read at the same path.
+   */
+  extraBodyTypes?: Record<string, string>;
 
   /**
    * Whether the submitted form data is sent as a `multipart/form-data` body, one part per form

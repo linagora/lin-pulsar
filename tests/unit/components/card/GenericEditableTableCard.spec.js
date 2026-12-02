@@ -41,52 +41,85 @@ const mockHttpDelete = vi.fn(() => Promise.resolve({ data: {} }));
 const mockSubscription = { unsubscribe: vi.fn() };
 const mockSubscribe = vi.fn(() => mockSubscription);
 
-vi.mock('@linagora/lin-pulsar-core', () => ({
-  LinPulsarZoneRenderer: { template: '<div />' },
-  getHttpClient: () => ({
-    get: mockHttpGet,
-    post: mockHttpPost,
-    put: mockHttpPut,
-    delete: mockHttpDelete,
-  }),
-  useScopedI18n: () => ({
-    t: mockT,
-    te: vi.fn(() => false),
-    translateOrDefault: mockTranslateOrDefault,
-  }),
-  useNotify: () => ({
-    Notify: mockNotify,
-  }),
-  useUiDesign: () => ({ ui: () => ({}) }),
-  usePagination: () => ({
-    toPagination: mockToPagination,
-    toQuasarPagination: mockToQuasarPagination,
-  }),
-  useNunjucks: () => {
-    function render(value, context) {
-      if (typeof value === 'string') {
-        return value
-          .replace('{{ entity.id }}', context.entity?.id ?? '')
-          .replace('{{ item.id }}', context.item?.id ?? '')
-          .replace('{{ formData.name }}', context.formData?.name ?? '');
+const mockRenderTypes = vi.fn();
+const mockGetFieldTypes = vi.fn();
+
+vi.mock('@linagora/lin-pulsar-core', async (importOriginal) => {
+  const { convertValue, getFieldTypes } = await importOriginal();
+
+  /**
+   * Converts the output of a template made of a single lookup of a typed path, like the core `render`.
+   * @param template - The rendered template.
+   * @param output - The output of the template.
+   * @param types - The value types, by path.
+   * @returns The converted output.
+   */
+  function convert(template, output, types) {
+    const path = /^\{\{ ([\w.]+) \}\}$/.exec(template)?.[1];
+    return path && types?.[path] ? convertValue(output, types[path]) : output;
+  }
+
+  return {
+    LinPulsarZoneRenderer: { template: '<div />' },
+    getFieldTypes: (fields, prefix) => {
+      mockGetFieldTypes(fields, prefix);
+      return getFieldTypes(fields, prefix);
+    },
+    getHttpClient: () => ({
+      get: mockHttpGet,
+      post: mockHttpPost,
+      put: mockHttpPut,
+      delete: mockHttpDelete,
+    }),
+    useScopedI18n: () => ({
+      t: mockT,
+      te: vi.fn(() => false),
+      translateOrDefault: mockTranslateOrDefault,
+    }),
+    useNotify: () => ({
+      Notify: mockNotify,
+    }),
+    useUiDesign: () => ({ ui: () => ({}) }),
+    usePagination: () => ({
+      toPagination: mockToPagination,
+      toQuasarPagination: mockToQuasarPagination,
+    }),
+    useNunjucks: () => {
+      function render(value, context, types) {
+        if (typeof value === 'string') {
+          const output = value
+            .replace('{{ entity.id }}', context.entity?.id ?? '')
+            .replace('{{ item.id }}', context.item?.id ?? '')
+            .replace(
+              /\{\{ formData\.(\w+) \}\}/g,
+              (_, key) => context.formData?.[key] ?? ''
+            );
+          return convert(value, output, types);
+        }
+        if (value && typeof value === 'object') {
+          return Object.fromEntries(
+            Object.entries(value).map(([key, nested]) => [
+              key,
+              render(nested, context, types),
+            ])
+          );
+        }
+        return value;
       }
-      if (value && typeof value === 'object') {
-        return Object.fromEntries(
-          Object.entries(value).map(([key, nested]) => [
-            key,
-            render(nested, context),
-          ])
-        );
-      }
-      return value;
-    }
-    return { render, renderString: render };
-  },
-  uiEventSubject: {
-    next: vi.fn(),
-    subscribe: (callback) => mockSubscribe(callback),
-  },
-}));
+      return {
+        render: (value, context, types) => {
+          mockRenderTypes(types);
+          return render(value, context, types);
+        },
+        renderString: render,
+      };
+    },
+    uiEventSubject: {
+      next: vi.fn(),
+      subscribe: (callback) => mockSubscribe(callback),
+    },
+  };
+});
 
 describe('Test component: GenericEditableTableCard', () => {
   let wrapper;
@@ -538,6 +571,106 @@ describe('Test component: GenericEditableTableCard', () => {
         '/api/parents/parent-1/items/item-1',
         { extraParameters: 'new name' }
       );
+    });
+
+    it('should render the update body with the types of the edition form fields', async () => {
+      const editFormFields = [
+        { name: 'parentId', type: 'Integer', input: 'DynamicList' },
+      ];
+      wrapper = mountComponent({
+        updateBody: { parentId: '{{ formData.parentId }}' },
+        editFormFields,
+      });
+      await flushPromises();
+
+      await wrapper.vm.updateItem({ id: 'item-1' }, { parentId: '12' });
+
+      expect(mockGetFieldTypes).toHaveBeenCalledWith(
+        editFormFields,
+        'formData'
+      );
+      expect(mockRenderTypes).toHaveBeenCalledWith({
+        'formData.parentId': 'Integer',
+      });
+    });
+
+    it('should send the update body values converted to the extra update body types', async () => {
+      wrapper = mountComponent({
+        updateBody: {
+          parentId: '{{ formData.parentId }}',
+          level: '{{ formData.level }}',
+        },
+        editFormFields: [{ name: 'level', type: 'String', input: 'Text' }],
+        extraUpdateBodyTypes: {
+          'formData.parentId': 'Long',
+          'formData.level': 'Integer',
+        },
+      });
+      await flushPromises();
+
+      await wrapper.vm.updateItem(
+        { id: 'item-1' },
+        { parentId: '12', level: '3' }
+      );
+
+      expect(mockHttpPut).toHaveBeenCalledWith(
+        '/api/parents/parent-1/items/item-1',
+        { parentId: 12, level: 3 }
+      );
+    });
+
+    it('should send the update body values converted to the types of the edition form fields', async () => {
+      wrapper = mountComponent({
+        updateBody: { parentId: '{{ formData.parentId }}' },
+        editFormFields: [
+          { name: 'parentId', type: 'Long', input: 'DynamicList' },
+        ],
+      });
+      await flushPromises();
+
+      await wrapper.vm.updateItem({ id: 'item-1' }, { parentId: '12' });
+      await wrapper.vm.updateItem({ id: 'item-1' }, { parentId: '' });
+
+      expect(mockHttpPut).toHaveBeenNthCalledWith(
+        1,
+        '/api/parents/parent-1/items/item-1',
+        { parentId: 12 }
+      );
+      expect(mockHttpPut).toHaveBeenNthCalledWith(
+        2,
+        '/api/parents/parent-1/items/item-1',
+        { parentId: null }
+      );
+    });
+
+    it('should render the update body with the types of the form fields without edition form fields', async () => {
+      const formFields = [{ name: 'name', type: 'String', input: 'Text' }];
+      wrapper = mountComponent({
+        updateBody: { name: '{{ formData.name }}' },
+        formFields,
+      });
+      await flushPromises();
+
+      await wrapper.vm.updateItem({ id: 'item-1' }, { name: 'new name' });
+
+      expect(mockGetFieldTypes).toHaveBeenCalledWith(formFields, 'formData');
+      expect(mockRenderTypes).toHaveBeenCalledWith({
+        'formData.name': 'String',
+      });
+    });
+
+    it('should send the form data as-is, without rendering, when no update body is configured', async () => {
+      wrapper = mountComponent();
+      await flushPromises();
+      mockRenderTypes.mockClear();
+
+      await wrapper.vm.updateItem({ id: 'item-1' }, { name: '12' });
+
+      expect(mockHttpPut).toHaveBeenCalledWith(
+        '/api/parents/parent-1/items/item-1',
+        { name: '12' }
+      );
+      expect(mockRenderTypes).not.toHaveBeenCalled();
     });
 
     it('should not call the API when the update endpoint is not configured', async () => {

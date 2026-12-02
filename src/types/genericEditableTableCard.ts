@@ -128,9 +128,22 @@ export interface GenericEditableTableCardProps extends CommonComponentProps {
    * sent. When omitted, the submitted form data is sent as-is. Every nested string property is
    * rendered as a Nunjucks template with a context containing `entity`, `item` (the row being
    * edited) and `formData` (the submitted form data). A string property holding a single dotted
-   * lookup resolving to a plain object is replaced by that object.
+   * lookup resolving to a plain object is replaced by that object. A value made of a single
+   * `{{ formData.<field> }}` lookup of an edition form field (`editFormFields`, or `formFields` when
+   * omitted) is converted to the `type` of that field: `Integer` or `Long` give a whole number,
+   * `Float` or `Double` a number, `Boolean` a boolean, an empty value `null`; a value not of the
+   * type, an integer too large to be exact, or any other type keeps the string.
    */
   updateBody?: Record<string, unknown>;
+
+  /**
+   * Types of the `updateBody` values that are not edition form fields, by the dot-notation path of
+   * the context value the template reads (e.g. `{ 'item.parentId': 'Long' }` for
+   * `'{{ item.parentId }}'`). They are converted like the form fields (see `updateBody`), and take
+   * precedence over the type of a form field read at the same path. Only used with `updateBody`:
+   * without it, nothing is converted, and the created items are never converted either.
+   */
+  extraUpdateBodyTypes?: Record<string, string>;
 
   /**
    * API endpoints used to fetch, create, update and delete items.
