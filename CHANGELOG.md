@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.3.16](https://github.com/linagora/lin-pulsar/compare/v0.3.15...v0.3.16) (2026-12-02)
+
+
+### Features
+
+* add EntityAttributeTextListField component ([3a1697a](https://github.com/linagora/lin-pulsar/commit/3a1697ad6436c4bbb2287809e88e59a9a6713e22))
+* add EntityChip component ([e906fa3](https://github.com/linagora/lin-pulsar/commit/e906fa3ede0fcbaab6ebab458f326e8ce08995b0))
+
 ### [0.3.15](https://github.com/linagora/lin-pulsar/compare/v0.3.14...v0.3.15) (2026-12-01)
 
 
