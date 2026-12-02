@@ -380,12 +380,19 @@ The `row-actions` zone receives the row through its `entity` prop, so a
   - `ButtonsCard.create`
   - `DeleteFavoriteDialog.title` — title of the delete-favorite confirmation dialog
   - `DeleteFavoriteDialog.content` — body of the delete-favorite confirmation dialog (`{label}` placeholder available)
-  - `OverrideFavoriteDialog.title` — title of the override-favorite form dialog
-  - `OverrideFavoriteDialog.content` — body of the override-favorite form dialog
+  - `OverrideFavoriteDialog.title` — title of the override-favorite confirmation dialog
+  - `OverrideFavoriteDialog.content` — body of the override-favorite confirmation dialog (`{label}` placeholder available)
   - `CreateFavoriteDialog.title` — title of the create-favorite form dialog
   - `CreateFavoriteDialog.content` — body of the create-favorite form dialog
+  - `CreateFavoriteDialog.duplicateName` — error notification when the name is already used by another favorite (`{name}` placeholder available)
+  - `CreateFavoriteDialog.fields.favoriteName.validation.pattern` — error shown by the form when the name is blank (whitespace only)
+  - `RenameFavoriteDialog.title` — title of the rename-favorite form dialog
+  - `RenameFavoriteDialog.content` — body of the rename-favorite form dialog
+  - `RenameFavoriteDialog.duplicateName` — error notification when the name is already used by another favorite (`{name}` placeholder available)
+  - `RenameFavoriteDialog.fields.favoriteName.validation.pattern` — error shown by the form when the name is blank (whitespace only)
   - `RemoveFavoriteNotifyMessage` — notification message displayed when a favorite filter set is successfully deleted
   - `CreateFavoriteNotifyMessage` — notification message displayed when a new favorite filter set is successfully created
+  - `RenameFavoriteNotifyMessage` — notification message displayed when a favorite filter set is successfully renamed (its saved filters are kept)
   - `OverrideFavoriteNotifyMessage` — notification message displayed when an existing favorite filter set is successfully updated with new filters
 
 ---
