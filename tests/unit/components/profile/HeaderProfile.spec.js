@@ -36,6 +36,7 @@ const mockUserStore = reactive({
     fullName: 'John Doe',
     email: 'john@example.com',
     roles: [],
+    attributes: {},
   },
   isAuthenticated: true,
 });
@@ -72,6 +73,7 @@ describe('Test component: HeaderProfile', () => {
       fullName: 'John Doe',
       email: 'john@example.com',
       roles: [],
+      attributes: {},
     };
     mockUserStore.isAuthenticated = true;
 
