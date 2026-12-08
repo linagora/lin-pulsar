@@ -64,10 +64,30 @@ export function isAclRule(value: unknown): value is AclRule {
  * @param value - The value to check.
  * @returns Whether the value is an ACL of the actions.
  */
-export function isActionAcl(value: unknown): value is AclConfig {
+function isActionAcl(value: unknown): value is AclConfig {
   return (
     isAclRule(value) ||
     (isRecord(value) &&
       Object.values(value).every((rule) => rule == null || isAclRule(rule)))
   );
+}
+
+/**
+ * Validates the ACL of the actions of a component: no ACL, a rule applied to all its actions, or an object of rules.
+ * The configurations are not typed: any other value, such as a string, logs an error, and the component refuses every
+ * action that the ACL controls, like an unknown ACL function, instead of reading it as no rule.
+ * @param acl - The ACL of the actions of the component.
+ * @returns Whether the ACL is valid.
+ */
+export function validateActionAcl(
+  acl: unknown
+): acl is AclConfig | null | undefined {
+  if (acl == null || isActionAcl(acl)) {
+    return true;
+  }
+
+  console.error(
+    `[LinPulsar] Invalid ACL of the actions, a rule or an object of rules is expected: ${JSON.stringify(acl)}`
+  );
+  return false;
 }

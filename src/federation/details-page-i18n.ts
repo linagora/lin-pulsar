@@ -24,4 +24,23 @@
  * LinOpenFactory software.
  */
 
-export { default } from './lifecycle-i18n';
+import lifecycleI18n from './lifecycle-i18n';
+
+/**
+ * Default labels of the generic details page: the labels of the lifecycle panel it can host, and the message shown
+ * when the entity of the page is not found or its access is denied.
+ */
+export default {
+  'fr-FR': {
+    '{{ config.instanceId }}': {
+      ...lifecycleI18n['fr-FR']['{{ config.instanceId }}'],
+      notFoundOrAccessDenied: 'Élément introuvable ou accès refusé',
+    },
+  },
+  'en-US': {
+    '{{ config.instanceId }}': {
+      ...lifecycleI18n['en-US']['{{ config.instanceId }}'],
+      notFoundOrAccessDenied: 'Item not found or access denied',
+    },
+  },
+};
