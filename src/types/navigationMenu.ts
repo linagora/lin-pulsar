@@ -29,14 +29,15 @@ import type {
   LinPulsarQTabsProps,
   NavigationMenuItem,
 } from '@linagora/lin-pulsar-core';
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props for the NavigationMenu component.
  */
-export interface NavigationMenuProps extends CommonComponentProps {
+export interface NavigationMenuProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
-   * Navigation items to display in the menu.
+   * Navigation items to display in the menu. An item whose ACL rule is refused for the current user is hidden.
    */
   items: NavigationMenuItem[];
 }
