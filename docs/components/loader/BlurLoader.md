@@ -17,11 +17,23 @@ can be easily customized.
 
 ## **⚙️ Props**
 
-| Prop name | Type      | Default | Description                                                      |
-| --------- | --------- | ------- | ---------------------------------------------------------------- |
-| `width`   | `String`  | `md`    | Controls the width of the loader (`xs`, `sm`, `md`, `lg`, `xl`)  |
-| `height`  | `String`  | `md`    | Controls the height of the loader (`xs`, `sm`, `md`, `lg`, `xl`) |
-| `primary` | `Boolean` | `false` | Enables a lighter, primary-friendly color variant                |
+| Prop name | Type             | Default | Description                                                                                                                                                |
+| --------- | ---------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`   | `BlurLoaderSize` | `md`    | Controls the width of the loader (`xs`, `sm`, `md`, `lg`, `xl`)                                                                                            |
+| `height`  | `BlurLoaderSize` | `md`    | Controls the height of the loader (`xs`, `sm`, `md`, `lg`, `xl`)                                                                                           |
+| `primary` | `boolean`        | `false` | Enables a lighter, primary-friendly color variant                                                                                                          |
+| `acl`     | `AclRule`        | -       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                               |
+| `entity`  | `unknown`        | -       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one |
+
+```ts
+type BlurLoaderSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+
+interface BlurLoaderProps extends DisplayAclProps {
+  width?: BlurLoaderSize;
+  height?: BlurLoaderSize;
+  primary?: boolean;
+}
+```
 
 ---
 
@@ -42,6 +54,9 @@ can be easily customized.
 - `md` → 1.25rem
 - `lg` → 2rem
 - `xl` → 2.5rem
+
+An unknown preset, such as `"medium"` in a zone configuration, gives the loader no size class for that dimension and
+logs `[LinPulsar] Invalid BlurLoader width "medium", expected one of: xs, sm, md, lg, xl` (or `height`).
 
 ---
 

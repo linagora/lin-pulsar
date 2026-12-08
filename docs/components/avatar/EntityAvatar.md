@@ -23,13 +23,14 @@ renders.
 
 ## **⚙️ Props**
 
-| Prop name       | Type                              | Default | Description                                                                      |
-| --------------- | --------------------------------- | ------- | -------------------------------------------------------------------------------- |
-| `entity`        | `Record<string, unknown> \| null` | —       | Entity the avatar seed templates are rendered with. Injected by the hosting zone |
-| `avatarOptions` | `AvatarOptions`                   | —       | DiceBear generation options; when absent, the fallback icon is displayed         |
-| `instanceId`    | `String`                          | —       | Instance identifier, used as UI namespace and i18n scope fallback                |
-| `uiNamespace`   | `String`                          | —       | Base UI namespace for the design configuration                                   |
-| `i18nScope`     | `String`                          | —       | Identifier used to scope translations                                            |
+| Prop name       | Type                              | Default | Description                                                                                                                  |
+| --------------- | --------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `entity`        | `Record<string, unknown> \| null` | —       | Entity the avatar seed templates are rendered with. Injected by the hosting zone                                             |
+| `avatarOptions` | `AvatarOptions`                   | —       | DiceBear generation options; when absent, the fallback icon is displayed                                                     |
+| `instanceId`    | `String`                          | —       | Instance identifier, used as UI namespace and i18n scope fallback                                                            |
+| `uiNamespace`   | `String`                          | —       | Base UI namespace for the design configuration                                                                               |
+| `i18nScope`     | `String`                          | —       | Identifier used to scope translations                                                                                        |
+| `acl`           | `AclRule`                         | —       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it |
 
 ### AvatarOptions
 

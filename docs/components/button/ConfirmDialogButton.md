@@ -36,6 +36,7 @@ confirmation, such as deleting the entity of a table row.
 | `emitOnSubmit` | `String`                          | —       | When set, emits an event with this key on `uiEventSubject` after a successful request, with the response body as data                                                            |
 | `uiNamespace`  | `String`                          | —       | Base UI namespace used for design system customization                                                                                                                           |
 | `i18nScope`    | `String`                          | —       | Identifier used to scope translations                                                                                                                                            |
+| `acl`          | `AclRule`                         | —       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                     |
 
 ### Templating
 

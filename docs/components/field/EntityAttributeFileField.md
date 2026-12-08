@@ -24,14 +24,15 @@ fully customizable, localized, and reactive file picker.
 
 The component uses the shared `AttributeFieldProps` interface with `FieldFileSettings`.
 
-| Prop          | Type                                                 | Required | Description                                                                  |
-| ------------- | ---------------------------------------------------- | -------- | ---------------------------------------------------------------------------- |
-| `instanceId`  | `string`                                             | Yes      | Identifier used for contextual data                                          |
-| `i18nScope`   | `string`                                             | Yes      | I18n scope for localizing the component                                      |
-| `uiNamespace` | `string`                                             | Yes      | Base UI design namespace for styling                                         |
-| `definition`  | `LinPulsarAttributeConfiguration<FieldFileSettings>` | Yes      | Attribute definition (name, type, input configuration)                       |
-| `entity`      | `Record<string, unknown>`                            | Yes      | Entity object holding the selected file                                      |
-| `ignoreRules` | `boolean`                                            | No       | Indicates whether to bypass validation rules for this field (default: false) |
+| Prop          | Type                                                 | Required | Description                                                                                                                                                             |
+| ------------- | ---------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instanceId`  | `string`                                             | Yes      | Identifier used for contextual data                                                                                                                                     |
+| `i18nScope`   | `string`                                             | Yes      | I18n scope for localizing the component                                                                                                                                 |
+| `uiNamespace` | `string`                                             | Yes      | Base UI design namespace for styling                                                                                                                                    |
+| `definition`  | `LinPulsarAttributeConfiguration<FieldFileSettings>` | Yes      | Attribute definition (name, type, input configuration)                                                                                                                  |
+| `entity`      | `Record<string, unknown>`                            | Yes      | Entity object holding the selected file                                                                                                                                 |
+| `ignoreRules` | `boolean`                                            | No       | Indicates whether to bypass validation rules for this field (default: false)                                                                                            |
+| `acl`         | `AclRule`                                            | No       | ACL rule deciding whether the field is displayed, evaluated with `entity`. The field is also hidden when the `acl` of `definition` is refused (see [ACL](../../acl.md)) |
 
 ### FieldFileSettings
 

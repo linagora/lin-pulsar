@@ -39,6 +39,7 @@ configuration: no dedicated component is needed to expose a custom entity action
 | `emitOnSubmit`       | `String`                            | —        | When set, emits an event with this key on `uiEventSubject` after a successful submit, with the response body as data                                                                     |
 | `uiNamespace`        | `String`                            | —        | Base UI namespace used for design system customization                                                                                                                                   |
 | `i18nScope`          | `String`                            | —        | Identifier used to scope translations                                                                                                                                                    |
+| `acl`                | `AclRule`                           | —        | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                             |
 
 ### Templating
 

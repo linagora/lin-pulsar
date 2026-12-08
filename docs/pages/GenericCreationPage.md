@@ -87,6 +87,11 @@ The creation form is generated from the configured `formSections`.
 - Each section is rendered as a dedicated card.
 - Sections are displayed in the order declared in the configuration.
 - Each configured attribute is rendered using `EntityAttributeField`.
+- A field whose attribute `acl` rule is refused for the entity is hidden, and a section whose fields are all refused
+  is hidden too, so that it leaves no empty card, unless its `prepend` or `append` zone has an entry allowed for the
+  entity by the `acl` of the zone entry, a component hiding itself through its own `acl` prop still counting. Their
+  field components stay instantiated, so that the values of the hidden fields stay consistent (see
+  [ACL](../acl.md#2-components-without-actions)).
 - Field values are automatically synchronized with the current entity through `v-model:entity`.
 
 The entity starts as an empty object holding only the initial values of the fields that need one (an empty list for a

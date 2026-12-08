@@ -134,6 +134,9 @@ const { entity: formData } = useFormEntity(formFields);
 Each `EntityAttributeField` is bound via `v-model:entity="formData"`, so field value changes propagate directly
 into `formData` without any intermediate event handling.
 
+A field whose attribute configuration has an `acl` rule refused for `formData` is hidden, and so is its section (see
+[ACL](../../acl.md)). Its field component stays instantiated, so that it keeps its value in `formData` consistent.
+
 When the dialog opens, `formData` is set to `initialFormData` if provided, or `{}` otherwise, and the fields that need
 an initial value get it: the attribute of a `TextList` field is written as a list of strings, an empty list when it is
 absent or `null`. On successful submit or cancel, `formData` is reset to `{}`.

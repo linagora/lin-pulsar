@@ -29,22 +29,23 @@ list, action buttons, dialogs, and save flows.
 
 ## **⚙️ Props**
 
-| Prop name            | Type                                                         | Default  | Description                                                                                                                                                                                                  |
-| -------------------- | ------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `formFields`         | `LinPulsarAttributeConfiguration[]`                          | —        | Form fields rendered in the create and edit form dialogs (see `FormDialog`). Also drives the initial data of the create form                                                                                 |
-| `endpoints`          | `GenericSortableListCardEndpoints`                           | —        | Nunjucks templates of the `find`, `create`, `update` and `delete` endpoints                                                                                                                                  |
-| `orderKey`           | `string`                                                     | —        | Name of the item property that stores the sort order index (1-based integer)                                                                                                                                 |
-| `fields`             | `GenericListField[]`                                         | —        | Fields rendered for each item and in the header row (see [Fields](#fields))                                                                                                                                  |
-| `itemKey`            | `string`                                                     | `'id'`   | Name of the item property used as the unique key for the draggable list                                                                                                                                      |
-| `itemsQuerySize`     | `number`                                                     | `50`     | Number of items fetched per page when paginating through the `find` endpoint                                                                                                                                 |
-| `itemMapperFn`       | `(item: Record<string, unknown>) => Record<string, unknown>` | identity | Optional function applied to each item after fetching, used to transform or normalize data                                                                                                                   |
-| `entity`             | `Record<string, unknown>`                                    | `{}`     | Entity owning the collection, provided to the Nunjucks context. Injected by the hosting zone                                                                                                                 |
-| `instanceId`         | `string`                                                     | —        | Instance identifier passed to form dialog fields, and fallback prefix for the UI namespace and the i18n scope                                                                                                |
-| `uiNamespace`        | `string`                                                     | —        | Base UI namespace used for design system customization **and as the plugin zone prefix**                                                                                                                     |
-| `i18nScope`          | `string`                                                     | —        | Identifier used to scope translations. Falls back to `instanceId` when not provided                                                                                                                          |
-| `listenToItemUpdate` | `string`                                                     | —        | When set, the card subscribes to `uiEventSubject` and applies local item updates for events matching this key. When absent, no subscription is created (see [Local item updates](#local-item-updates))       |
-| `emitOnSave`         | `string`                                                     | —        | When set, the card emits an event with this key on `uiEventSubject` after a batch of pending changes has been saved, fully or partially. When absent, nothing is emitted (see [Save changes](#save-changes)) |
-| `emitOnCreate`       | `string`                                                     | —        | When set, the card emits an event with this key on `uiEventSubject` after an item has been successfully created, with the created item as data. When absent, nothing is emitted (see [Add item](#add-item))  |
+| Prop name            | Type                                                         | Default     | Description                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `formFields`         | `LinPulsarAttributeConfiguration[]`                          | —           | Form fields rendered in the create and edit form dialogs (see `FormDialog`). Also drives the initial data of the create form                                                                                                                                                                                                                                                                                           |
+| `endpoints`          | `GenericSortableListCardEndpoints`                           | —           | Nunjucks templates of the `find`, `create`, `update` and `delete` endpoints                                                                                                                                                                                                                                                                                                                                            |
+| `orderKey`           | `string`                                                     | —           | Name of the item property that stores the sort order index (1-based integer)                                                                                                                                                                                                                                                                                                                                           |
+| `fields`             | `GenericListField[]`                                         | —           | Fields rendered for each item and in the header row (see [Fields](#fields))                                                                                                                                                                                                                                                                                                                                            |
+| `itemKey`            | `string`                                                     | `'id'`      | Name of the item property used as the unique key for the draggable list                                                                                                                                                                                                                                                                                                                                                |
+| `itemsQuerySize`     | `number`                                                     | `50`        | Number of items fetched per page when paginating through the `find` endpoint                                                                                                                                                                                                                                                                                                                                           |
+| `itemMapperFn`       | `(item: Record<string, unknown>) => Record<string, unknown>` | identity    | Optional function applied to each item after fetching, used to transform or normalize data                                                                                                                                                                                                                                                                                                                             |
+| `entity`             | `Record<string, unknown>`                                    | `undefined` | Entity owning the collection, provided to the Nunjucks context. Injected by the hosting zone                                                                                                                                                                                                                                                                                                                           |
+| `instanceId`         | `string`                                                     | —           | Instance identifier passed to form dialog fields, and fallback prefix for the UI namespace and the i18n scope                                                                                                                                                                                                                                                                                                          |
+| `uiNamespace`        | `string`                                                     | —           | Base UI namespace used for design system customization **and as the plugin zone prefix**                                                                                                                                                                                                                                                                                                                               |
+| `i18nScope`          | `string`                                                     | —           | Identifier used to scope translations. Falls back to `instanceId` when not provided                                                                                                                                                                                                                                                                                                                                    |
+| `listenToItemUpdate` | `string`                                                     | —           | When set, the card subscribes to `uiEventSubject` and applies local item updates for events matching this key. When absent, no subscription is created (see [Local item updates](#local-item-updates))                                                                                                                                                                                                                 |
+| `emitOnSave`         | `string`                                                     | —           | When set, the card emits an event with this key on `uiEventSubject` after a batch of pending changes has been saved, fully or partially. When absent, nothing is emitted (see [Save changes](#save-changes))                                                                                                                                                                                                           |
+| `emitOnCreate`       | `string`                                                     | —           | When set, the card emits an event with this key on `uiEventSubject` after an item has been successfully created, with the created item as data. When absent, nothing is emitted (see [Add item](#add-item))                                                                                                                                                                                                            |
+| `acl`                | `AclConfig`                                                  | —           | ACL of the actions, evaluated with `entity`: a rule applied to all the actions, or a rule per ACL type: `create` (add button), `update` (edit buttons and reordering of the items), `delete` (delete buttons of the items). The save button is shown when `update` or `delete` is allowed. Every action waits for a provided `entity` to be loaded (not empty). It never hides the component (see [ACL](../../acl.md)) |
 
 ### Endpoints
 
@@ -167,9 +168,18 @@ reserves the section on both rows — the header and the items never drift out o
 ### Add item
 
 - The add button opens the shared `FormDialog` with the configured `formFields`
-- The form is pre-filled with `{ [orderKey]: items.length + 1 }`, so the new item lands at the end,
+- The form is pre-filled with `{ [orderKey]: <last stored order> + 1 }`, so the new item lands at the end,
   then completed by walking `formFields`: a field is added **only when it declares an
   `inputSettings.defaultValue`**. Fields without one are left out, so the dialog renders them empty
+- The default value of a field hidden by its ACL rule (`acl` of the field configuration, evaluated with the form data
+  like `FormDialog` does) is left out, so that the form never posts a value that the user has not seen. A rule can read
+  the default value of another field: the rules are evaluated again without the left-out defaults, until every kept
+  default belongs to a displayed field. The order is kept even when the `orderKey` field is hidden: it is computed by
+  the card, not entered
+- The last stored order is the highest numeric `orderKey` of the loaded items, 0 without any: the stored orders can
+  have gaps, such as 5/10/15, or a deletion saved while the `update` ACL is refused, which keeps the order of the
+  following items, so the count of the items could give an order already taken. The pending changes are not counted:
+  the creation reloads the list, which discards them
 - `orderKey` is always pre-filled, whether or not it appears in `formFields`. A field named after
   `orderKey` is skipped by the walk, so **its `defaultValue` never overrides the computed position**
 - The presence test is `!== undefined`, so `false`, `0` and `""` are valid defaults and are kept
@@ -202,7 +212,8 @@ reserves the section on both rows — the header and the items never drift out o
 
 ### Drag-and-drop reorder
 
-- Items can be dragged using the handle icon (`.drag-handle` CSS class on the icon section)
+- Items can be dragged using the handle icon (`.drag-handle` CSS class on the icon section), unless the `update` ACL
+  is refused or the `disabled` design prop of `draggable` is set
 - Dragging mutates the local list directly (`v-model` on the draggable container) — there is no
   dedicated reorder handler or reorder-specific state. A drag is detected exactly like any other
   edit: an item's effective position (its current index, as a 1-based `orderKey`) is just another
@@ -215,6 +226,28 @@ reserves the section on both rows — the header and the items never drift out o
 - Events are filtered by key: only events whose `key` matches the value of `listenToItemUpdate` are processed
 - A matching event replaces the item whose `itemKey` matches the event `data` in the local list only — nothing is persisted until the pending changes are saved
 - The list is then compared to the last loaded state to know whether local changes are still pending
+- Events are ignored when the `update` ACL is refused, like the edit buttons: the change could never be saved (see
+  [Save changes](#save-changes)). The zones of the item are then rendered again from it, so that the component that
+  published the change, such as a toggle field, displays the value of its item again instead of the refused one. The
+  zones of the other items are left as they are, and an event about an item missing from the list renders nothing
+  again. Once the zones of an item are rendered again, its refused events render nothing again until the next pointer
+  or key press on the card: they come from the mount of its zones, such as an `EntityAttributeListField` writing its
+  `defaultValue` into an attribute without value, which would otherwise be mounted again, and write again, forever
+- The `update` ACL does not hide the components of the item zones (see [ACL](../../acl.md)). To hide a component that
+  publishes on `listenToItemUpdate` from the users who cannot update the items, give its zone entry the same rule,
+  written for the item, which is the entity of these zones:
+
+  ```json
+  {
+    "zone": "moduleApplicationDetailsPage.generic-sortable-list-card.item.actions",
+    "plugin": "LinPulsar/EntityAttributeField",
+    "acl": ["isApplicationManager", "{{ entity.applicationId }}"],
+    "props": {
+      "definition": { "name": "disabled", "type": "Boolean", "input": "Boolean" },
+      "emitOnUpdate": "update:item"
+    }
+  }
+  ```
 
 ### Unsaved changes hint
 
@@ -231,7 +264,8 @@ there is no separate "order changed" state or hint to keep in sync with it.
   - a `DELETE` for every item queued by [Delete item](#delete-item)
   - a `PUT` for every item whose stored value and/or effective position (its current index in the
     list, as a 1-based `orderKey`) differs from the last loaded state — items that were neither
-    edited, reordered nor deleted generate **no request**
+    edited, reordered nor deleted generate **no request**. No `PUT` is sent when the `update` ACL is refused: deleting
+    an item shifts the position of the following ones, and only the deletion is saved
 - All `DELETE`s and `PUT`s are sent in parallel. If there is nothing left to send (e.g. an item was
   dragged back to its original position), the save is a no-op — no request, no notification
 - If at least one request succeeds, in order: `deleted` is emitted with the successfully removed

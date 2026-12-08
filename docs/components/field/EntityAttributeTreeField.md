@@ -22,7 +22,8 @@ matching the current attribute value is pre-selected.
 
 The component accepts all props defined by `AttributeFieldProps<FieldTreeSettings>` — see
 [EntityAttributeField](EntityAttributeField.md) for the common props (`instanceId`, `i18nScope`, `uiNamespace`,
-`definition`, `entity`, `ignoreRules`).
+`definition`, `entity`, `ignoreRules`, `acl`). A field hidden by its `acl` or by the `acl` of `definition` loads no
+node until it is allowed, but still drops its selection when its route changes.
 
 ### FieldTreeSettings
 

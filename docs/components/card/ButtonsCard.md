@@ -18,15 +18,17 @@ It leverages Quasar's `QCard` and `QBtn` components to offer a consistent action
 
 ## **⚙️ Props**
 
-| Prop                | Type      | Required | Default  | Description                                       |
-| ------------------- | --------- | -------- | -------- | ------------------------------------------------- |
-| `uiNamespace`       | `string`  | Yes      | -        | UI design namespace for custom styling            |
-| `i18nScope`         | `string`  | Yes      | -        | i18n scope for translations                       |
-| `isLoading`         | `boolean` | No       | `false`  | Loading state for the confirm button              |
-| `showConfirmButton` | `boolean` | No       | `true`   | Whether to show the confirm button                |
-| `showCancelButton`  | `boolean` | No       | `true`   | Whether to show the cancel button                 |
-| `isDisabled`        | `boolean` | No       | `false`  | Whether to disable the confirm button             |
-| `confirmBtnType`    | `string`  | No       | `button` | Type of the confirm button (`button` or `submit`) |
+| Prop                | Type      | Required | Default  | Description                                                                                                                                                |
+| ------------------- | --------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uiNamespace`       | `string`  | Yes      | -        | UI design namespace for custom styling                                                                                                                     |
+| `i18nScope`         | `string`  | Yes      | -        | i18n scope for translations                                                                                                                                |
+| `isLoading`         | `boolean` | No       | `false`  | Loading state for the confirm button                                                                                                                       |
+| `showConfirmButton` | `boolean` | No       | `true`   | Whether to show the confirm button                                                                                                                         |
+| `showCancelButton`  | `boolean` | No       | `true`   | Whether to show the cancel button                                                                                                                          |
+| `isDisabled`        | `boolean` | No       | `false`  | Whether to disable the confirm button                                                                                                                      |
+| `confirmBtnType`    | `string`  | No       | `button` | Type of the confirm button (`button` or `submit`)                                                                                                          |
+| `acl`               | `AclRule` | No       | -        | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                               |
+| `entity`            | `unknown` | No       | -        | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one |
 
 ### ButtonsCardProps Interface
 

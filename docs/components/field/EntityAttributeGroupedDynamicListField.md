@@ -26,7 +26,7 @@ therefore works in every generic form (`GenericCreationPage`, `GenericEditionPag
 
 The component accepts all props defined by `AttributeFieldProps<FieldGroupedDynamicListSettings>` — see
 [EntityAttributeField](EntityAttributeField.md) for the common props (`instanceId`, `i18nScope`, `uiNamespace`,
-`definition`, `entity`, `ignoreRules`).
+`definition`, `entity`, `ignoreRules`, `acl`).
 
 ### FieldGroupedDynamicListSettings
 
@@ -88,6 +88,8 @@ Each list is an `EntityAttributeDynamicListField` given:
   then read it as `entity`, every attribute included, and render their options again whenever it changes
 - the context `{ item }`, so its templates read the item (`/api/teams/{{ item.id | urlencode }}/roles`)
 - `ignoreRules`: the rules apply to the whole field, not to each list
+- `hidden` while the field is refused by its ACL: the field and its lists stay instantiated, so that each list still
+  drops its selection when its route changes, but they render nothing, load nothing, and the field has no rule
 
 ---
 

@@ -20,12 +20,14 @@ It renders a button showing the user's name and, on click, opens a dropdown menu
 
 ## **Props**
 
-| Prop          | Type      | Required | Default     | Description                                                                                         |
-| ------------- | --------- | -------- | ----------- | --------------------------------------------------------------------------------------------------- |
-| `uiNamespace` | `string`  | Yes      | -           | UI design namespace for custom styling                                                              |
-| `i18nScope`   | `string`  | No       | -           | Not used by this component, which reads the `application` scope; kept for the common props contract |
-| `logoutPath`  | `string`  | No       | `'/logout'` | Route the user is sent to once the logout is confirmed                                              |
-| `hideLogout`  | `boolean` | No       | `false`     | Hides the logout entry of the profile menu                                                          |
+| Prop          | Type      | Required | Default     | Description                                                                                                                                                |
+| ------------- | --------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uiNamespace` | `string`  | Yes      | -           | UI design namespace for custom styling                                                                                                                     |
+| `i18nScope`   | `string`  | No       | -           | Not used by this component, which reads the `application` scope; kept for the common props contract                                                        |
+| `logoutPath`  | `string`  | No       | `'/logout'` | Route the user is sent to once the logout is confirmed                                                                                                     |
+| `hideLogout`  | `boolean` | No       | `false`     | Hides the logout entry of the profile menu                                                                                                                 |
+| `acl`         | `AclRule` | No       | -           | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                               |
+| `entity`      | `unknown` | No       | -           | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one |
 
 ### HeaderProfileProps Interface
 

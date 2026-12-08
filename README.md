@@ -76,6 +76,10 @@ These implementations are intended to simplify module configuration when no cust
 - 🌐 **DetailsPageI18n** — Default i18n configuration for the components of a details page, such as the `LifecyclePanel`
   → Exposed as: `LinPulsar/DetailsPageI18n`
 
+- 🌐 **EditionPageI18n** — Default i18n configuration for the edition page, such as the message of a refused `acl` rule
+  or of an entity not found
+  → Exposed as: `LinPulsar/EditionPageI18n`
+
 - 🌐 **LifecycleI18n** — Default i18n configuration for the `LifecyclePanel`, also included in `DetailsPageI18n`
   → Exposed as: `LinPulsar/LifecycleI18n`
 
@@ -307,6 +311,12 @@ For information on how to customize the visual appearance of LinPulsar component
 For the list of translation keys expected by the LinPulsar components, see:
 
 → **[Translation Keys Guide](./docs/i18n.md)**
+
+### **Access Control**
+
+For the ACL rules accepted by the LinPulsar components and pages, see:
+
+→ **[ACL Guide](./docs/acl.md)**
 
 ### **Value Formatting**
 

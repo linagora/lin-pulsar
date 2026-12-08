@@ -25,6 +25,7 @@ The page resolves its options from the module host configuration (`getModuleHost
 | `editPath`        | `string`          | No       | Nunjucks template of the edit page path, rendered with the loaded `entity`, the route `params` and the `query` string as context; when set, an edit button is displayed                                                     |
 | `reloadDetailsOn` | `string[]`        | No       | UI event keys (from the `uiEventSubject` bus) triggering a reload of the entity                                                                                                                                             |
 | `enableActions`   | `boolean`         | No       | Renders the header actions bar: back button, edit button and the `header.actions` zone (default `true`)                                                                                                                     |
+| `acl`             | `AclConfig`       | No       | ACL of the page: display of the loaded entity (`view`) and actions (`edit`, `actions`), see [Access control](#access-control)                                                                                               |
 | `parentPath`      | `string`          | Yes      | Route path used as the back-navigation fallback when there is no browser history. Supports Nunjucks template interpolation with the `entity`, `params` and `query` variables (e.g. `"/groups/{{ query.groupId }}/members"`) |
 
 Each `DetailSection` is defined as:
@@ -92,6 +93,7 @@ The `formatters` array contains `FieldFormatter` objects that specify:
 - `type` — Optional rendering type of the value: `text` (default), `json`, `jinja` (Jinja template, indented when JSON-shaped) or `link`
 - `to` — With `"type": "link"`, Nunjucks template of the link destination, rendered with the entity (`entity`)
 - `routeDependencies` — With `"type": "link"`, paths the `to` template needs; while any is empty the value is displayed as text
+- `linkAcl` — With `"type": "link"`, [ACL rule](../acl.md) of the link, evaluated with the entity; when it is refused the value is displayed as text
 
 With `"type": "json"`, the attribute value (object, array or JSON string) is kept raw and rendered as a
 collapsible, highlighted JSON tree by the InformationCard. `formatter` is optional, so a field can be declared as
@@ -125,8 +127,12 @@ With `"type": "link"`, the attribute value is rendered as a link to the destinat
   fetches the new entity.
 - The endpoint URL is resolved from the module configuration file (`apiEndpoint`), rendered with the route of the page
   when it is templated (see [Nested Resources](../generic-pages.md#-nested-resources)).
-- On failure, a negative notification (`{instanceId}.error`) is displayed and the user is navigated back, unless the
-  page was left meanwhile.
+- When the API answers `404` or `403`, or when the `view` ACL is refused for the loaded entity, the page displays and
+  notifies `{instanceId}.notFoundOrAccessDenied`, then is replaced with the landing route of the user, unless it is
+  that route itself (see [Access control](#access-control)).
+- On another failure of the load, a negative notification (`{instanceId}.error`) is displayed and the user is navigated
+  back. An error thrown by the `view` rule is not a load failure: it is not caught, so that the rule gets fixed.
+- Nothing is notified nor navigated when the page was left meanwhile, and the `view` rule is not evaluated.
 - When `reloadDetailsOn` is configured, the entity is reloaded every time a UI event with one of the configured keys is emitted.
 
 ---
@@ -138,6 +144,7 @@ With `"type": "link"`, the attribute value is rendered as a link to the destinat
 - The navigation uses the browser history when possible, and falls back to `parentPath` otherwise.
 - The fallback path is produced by rendering `parentPath` as a Nunjucks template with the loaded entity (`entity`), the route parameters (`params`) and the query string (`query`) as context. A static path (e.g. `"/applications"`) works as-is; a dynamic path can reference the route parameters (e.g. `"/structures/{{ params.structureId }}/hierarchies"`), the query string (e.g. `"/groups/{{ query.groupId }}/members"`) or entity fields.
 - When `editPath` is set, an edit button links to the rendered path, using the same context (e.g. `/applications/{{ entity.id }}/edit`). The link is handled by the Vue Router, so `Ctrl`, `Cmd` or middle click opens the edit page in a new tab.
+- The edit button and the components of the `header.actions` zone are displayed once the entity is loaded: until then, the edit path would be rendered without the entity, and the ACL evaluated with an empty one.
 
 > **Note:** the back navigation is also triggered when the entity fails to load, and at that point
 > `entity` is still empty. A `parentPath` referencing `entity` fields therefore renders an empty
@@ -147,11 +154,59 @@ With `"type": "link"`, the attribute value is rendered as a link to the destinat
 
 ---
 
+## **Access control**
+
+The `acl` option restricts the page once its entity is loaded (see [ACL](../acl.md)). It is either a rule applied to
+all the actions, or a rule per ACL type, evaluated with the loaded entity: the actions are not displayed before it is
+loaded.
+
+| ACL type  | Controlled element                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------- |
+| `view`    | Display of the loaded entity. Only read from an explicit key, never from the array form nor `default` |
+| `edit`    | Edit button, rendered with `editPath`                                                                 |
+| `actions` | Components of the `header.actions` zone. The back button stays displayed                              |
+
+```json
+{
+  "instanceId": "moduleAccountDetailsPage",
+  "options": {
+    "page": "LinPulsar/GenericDetailsPage",
+    "acl": {
+      "view": ["canSeeAccount"],
+      "default": ["canEditAccount"]
+    }
+  }
+}
+```
+
+An invalid `acl`, neither a rule nor an object of rules (such as `"acl": "canSeeAccount"`), refuses the loaded entity
+like a refused `view` rule, as it refuses every action of the page, and logs
+`[LinPulsar] Invalid ACL of the actions, a rule or an object of rules is expected`.
+
+When the API answers `404` or `403`, or when the `view` rule or an invalid `acl` refuses the loaded entity, the page:
+
+1. displays `{instanceId}.notFoundOrAccessDenied` (falling back to `{instanceId}.error`) instead of its content, and
+   notifies it, without telling whether the entity does not exist or is out of the scope of the user, the API hiding
+   the entities the user cannot see;
+2. replaces itself with the landing route of the user, `resolveRedirect()` of lin-pulsar-core: the first navigation
+   menu item allowed for the user, otherwise the fallback route registered by the host. When the landing route is the
+   page itself, such as the account of a user without menu item, the page stays and keeps displaying the message: any
+   other navigation could only lead back to it, a refused route being redirected to the landing route.
+
+The access to the page before its entity is loaded, without entity, is set by the `acl` at the root of the module
+configuration. The components of the zones carry their own `acl`, evaluated with the entity of their zone: an empty
+entity until the page has loaded it, apart from the `header.actions` zone, rendered once it is loaded. Put the buttons
+acting on the entity in that zone (see [ACL](../acl.md#2-components-without-actions)).
+
+---
+
 ## **Layout Structure**
 
 - Optional page title, displayed when the `{instanceId}.title` translation exists
 - A `ButtonsCard` hosting the back button and the optional edit button
 - One `EntityDetailsCard` per configured section, rendered in the declared order
+- In place of all the above, when the access to the entity is denied: the `{instanceId}.notFoundOrAccessDenied`
+  message (`.generic-details-page--access-denied`, `data-cy="generic-details-page_access-denied"`)
 
 Each section card receives:
 
@@ -170,7 +225,7 @@ This page exposes all default generic page zones described in the main **Zones**
 | `{instanceId}.side-left`  | Left sidebar of the details page  | Related entities, navigation menu |
 | `{instanceId}.side-right` | Right sidebar of the details page | Metadata, related information     |
 
-Every zone additionally receives the loaded `entity` and the configured `parentPath` — so a plugin rendering its own back navigation does not have to duplicate the path — and the `content.before`, `content.after`, `side-left`, and `side-right` zones also receive `entityId` and `isLoading`.
+Every zone additionally receives the `entity`, an empty object until the page has loaded it, and the configured `parentPath` — so a plugin rendering its own back navigation does not have to duplicate the path — and the `content.before`, `content.after`, `side-left`, and `side-right` zones also receive `entityId` and `isLoading`.
 
 `parentPath` is forwarded **as configured**, not as a resolved route: the page renders it through Nunjucks only when it navigates itself. A plugin that builds its own back navigation from this prop must therefore render it too, with the same context — the `entity` it also receives, plus the route parameters and the query string read from `useRoute()`. `EntityProfilePanel` does exactly this.
 
@@ -178,23 +233,25 @@ Every zone additionally receives the loaded `entity` and the configured `parentP
 
 ## **Internationalization**
 
-| Key                                                                | Description                       |
-| ------------------------------------------------------------------ | --------------------------------- |
-| `{instanceId}.title`                                               | Optional page title               |
-| `{instanceId}.error`                                               | Entity loading error notification |
-| `{instanceId}.ButtonsCard.cancel`                                  | Back button label                 |
-| `{instanceId}.ButtonsCard.edit`                                    | Edit button label                 |
-| `{instanceId}.sections.{key}.EntityDetailsCard.title`              | Section title                     |
-| `{instanceId}.sections.{key}.EntityDetailsCard.attributes.{field}` | Attribute label                   |
+| Key                                                                | Description                                                                                                                         |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `{instanceId}.title`                                               | Optional page title                                                                                                                 |
+| `{instanceId}.error`                                               | Entity loading error notification                                                                                                   |
+| `{instanceId}.notFoundOrAccessDenied`                              | Entity not found or access denied message, notified and displayed instead of the page content, falling back to `{instanceId}.error` |
+| `{instanceId}.ButtonsCard.cancel`                                  | Back button label                                                                                                                   |
+| `{instanceId}.ButtonsCard.edit`                                    | Edit button label                                                                                                                   |
+| `{instanceId}.sections.{key}.EntityDetailsCard.title`              | Section title                                                                                                                       |
+| `{instanceId}.sections.{key}.EntityDetailsCard.attributes.{field}` | Attribute label                                                                                                                     |
 
 Default `fr-FR` and `en-US` translations for the components hosted by the zones of the page are available through the
 federated remote `LinPulsar/DetailsPageI18n` (implemented in `src/federation/details-page-i18n.ts`). Setting it as the
 `i18nRemote` of the module configuration, instead of `LinPulsar/EmptyI18n`, provides them under the
 `{{ config.instanceId }}` placeholder key, which the module host replaces with the actual `instanceId` of the
 configuration. The components placed directly in a zone of the page receive this `instanceId` as `i18nScope`, so they
-use these defaults, and the translations of the host always take precedence over them. The remote currently ships the
-default labels of the [`LifecyclePanel`](../components/panel/LifecyclePanel.md), under `{instanceId}.LifecyclePanel`,
-which are also available alone through the `LinPulsar/LifecycleI18n` remote.
+use these defaults, and the translations of the host always take precedence over them. The remote ships the
+`{instanceId}.notFoundOrAccessDenied` message of the page, and the default labels of the
+[`LifecyclePanel`](../components/panel/LifecyclePanel.md), under `{instanceId}.LifecyclePanel`, which are also available
+alone through the `LinPulsar/LifecycleI18n` remote.
 
 ---
 

@@ -17,10 +17,12 @@ It leverages Quasar's `QTabs` and `QTab`, each tab being wrapped in a Vue Router
 
 ## **⚙️ Props**
 
-| Prop          | Type                   | Required | Default | Description                                                  |
-| ------------- | ---------------------- | -------- | ------- | ------------------------------------------------------------ |
-| `items`       | `NavigationMenuItem[]` | Yes      | -       | List of navigation items (id, labelKey, path, `activeRegex`) |
-| `uiNamespace` | `string`               | Yes      | -       | UI design namespace for custom styling                       |
+| Prop          | Type                   | Required | Default | Description                                                                                                                                                |
+| ------------- | ---------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `items`       | `NavigationMenuItem[]` | Yes      | -       | List of navigation items (id, labelKey, path, `activeRegex`, `acl`). An item whose `acl` rule is refused is hidden                                         |
+| `uiNamespace` | `string`               | Yes      | -       | UI design namespace for custom styling                                                                                                                     |
+| `acl`         | `AclRule`              | No       | -       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                               |
+| `entity`      | `unknown`              | No       | -       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one |
 
 ### NavigationMenuItem Interface
 
@@ -130,6 +132,7 @@ const handleItemChange = (item: NavigationMenuItem) => {
 - **Prefix matching:** By default, the active tab is resolved using path prefix matching via `model-value` on `q-tabs`. This ensures tabs remain active for sub-routes handled by separate modules (e.g. `/users/import` keeps the `/users` tab active)
 - **Activation regex:** An item with `activeRegex` is active only on the routes matching this regex, instead of its path and its sub-paths (e.g. `^/users$` keeps `/users/import` from activating the `/users` tab)
 - **Invalid regex:** An invalid `activeRegex` is reported with `console.error` and ignored: the item falls back to the prefix matching
+- **Access control:** An item whose `acl` rule is refused for the current user is not displayed, and is never the active item. The rule is evaluated without entity; `createModulePageLifecycle` copies the `acl` of the module into its menu item (see [ACL](../../acl.md))
 - **Longest path wins:** When multiple items match the current path, the one with the longest path is selected (e.g. `/users/settings/profile` matches `/users/settings` over `/users`)
 - **Route synchronization:** The active tab automatically updates when the route changes
 - **Link wrapping:** Each `q-tab` is wrapped in a `router-link`, which is the focusable element: a click navigates through the router, while the browser keeps its link controls (open in a new tab, copy the link address). `QRouteTab` is not used because it only matches child routes, and would deselect the tab on sibling routes handled by separate modules

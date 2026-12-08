@@ -18,15 +18,17 @@ It dynamically renders filter fields based on `LinPulsarAttributeConfiguration` 
 
 ## **Props**
 
-| Prop                  | Type                                | Required | Default | Description                                       |
-| --------------------- | ----------------------------------- | -------- | ------- | ------------------------------------------------- |
-| `uiNamespace`         | `string`                            | Yes      | -       | UI design namespace for custom styling            |
-| `i18nScope`           | `string`                            | No       | -       | i18n scope for translations                       |
-| `instanceId`          | `string`                            | Yes      | -       | Instance identifier for scoped translations       |
-| `fields`              | `LinPulsarAttributeConfiguration[]` | Yes      | -       | List of field definitions available for filtering |
-| `defaultFieldsNames`  | `string[]`                          | Yes      | -       | Field names to display in the default section     |
-| `advancedFieldsNames` | `string[]`                          | Yes      | -       | Field names to display in the advanced section    |
-| `filters`             | `Record<string, unknown>`           | Yes      | -       | Current filter values                             |
+| Prop                  | Type                                | Required | Default | Description                                                                                                                                                                                                          |
+| --------------------- | ----------------------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uiNamespace`         | `string`                            | Yes      | -       | UI design namespace for custom styling                                                                                                                                                                               |
+| `i18nScope`           | `string`                            | No       | -       | i18n scope for translations                                                                                                                                                                                          |
+| `instanceId`          | `string`                            | Yes      | -       | Instance identifier for scoped translations                                                                                                                                                                          |
+| `fields`              | `LinPulsarAttributeConfiguration[]` | Yes      | -       | List of field definitions available for filtering                                                                                                                                                                    |
+| `defaultFieldsNames`  | `string[]`                          | Yes      | -       | Field names to display in the default section                                                                                                                                                                        |
+| `advancedFieldsNames` | `string[]`                          | Yes      | -       | Field names to display in the advanced section. A field whose attribute `acl` rule is refused for the filters is not displayed, and the toggle button and the section are hidden when no advanced field is displayed |
+| `filters`             | `Record<string, unknown>`           | Yes      | -       | Current filter values                                                                                                                                                                                                |
+| `acl`                 | `AclRule`                           | No       | -       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                                                         |
+| `entity`              | `unknown`                           | No       | -       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one                                                           |
 
 ### AdvancedSearchCardProps Interface
 
@@ -49,6 +51,8 @@ export interface AdvancedSearchCardProps extends CommonComponentProps {
 | `update:filters` | `Record<string, unknown>` | Emitted when any filter value changes |
 
 **Important:** The component emits the entire filters object whenever any field changes. The parent component should handle merging or replacing filters as needed.
+
+**ACL of the fields:** the filter of a field whose attribute `acl` rule is refused for the filters is left out of the emitted object: it would filter the results without being displayed nor cleared. When the `filters` prop holds a value for such a field, such as a filter the host restored from the URL, the component emits the filters without it at once. A card refused by its own `acl` rule leaves out the filters of all its fields the same way, at once and whenever its rule becomes refused.
 
 ---
 
@@ -270,6 +274,9 @@ watch(
 - **Validation rules:** All filter fields (both default and advanced) automatically ignore validation rules because the prop `:ignore-rules="true"` is passed to each field component. This ensures that no validation is performed on filter fields, since they are used for searching, not data entry
 - **Two-way binding:** The component maintains a local copy of filters and syncs with the parent through props and events
 - **External changes:** The component watches for external changes to the `filters` prop and updates its local state accordingly
+- **Hidden filters:** A field hidden by the `acl` rule of its attribute, or by the `acl` rule of the card, applies no
+  filter: its value is left out of `update:filters`, even when the parent restored it from the URL or from a favorite,
+  since the user could neither see nor clear it (see [ACL of the fields](#events))
 - **UI namespacing:** Each field has its own UI namespace for granular styling control
 - **Template coverage:** The template section contains only presentation logic
 
