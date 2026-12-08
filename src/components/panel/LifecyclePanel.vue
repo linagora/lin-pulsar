@@ -54,6 +54,7 @@
     </div>
 
     <LifecycleButtonsCard
+      v-if="isActionsAllowed"
       :ui-namespace="localUiNamespace"
       :zone-namespace="zoneNamespace"
       :i18n-scope="localI18nScope"
@@ -84,6 +85,7 @@ import {
   useLifecycleUi,
 } from '../../composables/useLifecycleUi';
 import { useLifecycleActions } from '../../composables/useLifecycleActions';
+import { useActionAcl } from '../../composables/useActionAcl';
 import type { LifecycleBanner } from '../../types/lifecycleBannersCard';
 import type { LifecycleButtonType } from '../../types/lifecycleButtonsCard';
 import type {
@@ -127,7 +129,7 @@ const localI18nScope = `${props.i18nScope}.LifecyclePanel`;
 const { t } = useScopedI18n(localI18nScope);
 const { ui } = useUiDesign();
 const { toDate } = useCommonMapper();
-const { hasZoneEntries } = useLinPulsarZoneStore();
+const linPulsarZoneStore = useLinPulsarZoneStore();
 const { toLifecycleState, toLifecycleUi } = useLifecycleUi();
 
 const lifecycle = computed(() => toLifecycleState(props.entity, props.fields));
@@ -157,6 +159,27 @@ function isConfigured(key: string): boolean {
   return Object.hasOwn(props.actions, key);
 }
 
+const { can } = useActionAcl(
+  () => props.acl,
+  () => props.entity
+);
+
+/**
+ * Whether the lifecycle actions are offered, according to the `actions` ACL: the actions of the dropdowns and of the
+ * banners, and the components of the zones of the dropdowns card. A refused ACL hides the actions only: the banners
+ * and the info texts stay displayed.
+ */
+const isActionsAllowed = computed(() => can('actions'));
+
+/**
+ * Whether an action is offered: it is configured and the `actions` ACL is allowed.
+ * @param key - The key of the action.
+ * @returns Whether the action is offered.
+ */
+function isOffered(key: string): boolean {
+  return isConfigured(key) && isActionsAllowed.value;
+}
+
 /**
  * Formats a lifecycle date with the configured date format.
  * @param key - The key of the date in the lifecycle state.
@@ -172,7 +195,7 @@ function formatDate(key: LifecycleDateKey): string {
 const menuItems = computed(() => {
   const items: Partial<Record<LifecycleButtonType, MenuItem[]>> = {};
 
-  for (const key of lifecycleUi.value?.actions.filter(isConfigured) ?? []) {
+  for (const key of lifecycleUi.value?.actions.filter(isOffered) ?? []) {
     const type = key.split('.')[0] as LifecycleButtonType;
 
     (items[type] ??= []).push({ key, clickable: true });
@@ -200,7 +223,7 @@ const banners = computed<LifecycleBanner[]>(() => {
 
   return (lifecycleUi.value?.banners ?? []).map((key) => ({
     key,
-    actions: LIFECYCLE_BANNER_ACTIONS[key].filter(isConfigured),
+    actions: LIFECYCLE_BANNER_ACTIONS[key].filter(isOffered),
     params: params[key],
     content:
       key === 'suspended' && lifecycle.value.suspensionEnd
@@ -231,6 +254,23 @@ const infoTexts = computed(() =>
 );
 
 /**
+ * Whether a component is displayed in a zone of the dropdowns card: the `actions` ACL is allowed, and one of the zones
+ * holds an entry allowed by its own ACL rule.
+ */
+const hasZoneActions = computed(
+  () =>
+    isActionsAllowed.value &&
+    (linPulsarZoneStore.hasAllowedZoneEntries(
+      `${zoneNamespace}.lifecycle-buttons-card.prepend`,
+      props.entity
+    ) ||
+      linPulsarZoneStore.hasAllowedZoneEntries(
+        `${zoneNamespace}.lifecycle-buttons-card.append`,
+        props.entity
+      ))
+);
+
+/**
  * Whether the panel has something to display: a banner, an info text, a dropdown action, or a component in a zone of
  * the dropdowns card.
  */
@@ -240,7 +280,6 @@ const isDisplayed = computed(
     (banners.value.length > 0 ||
       infoTexts.value.length > 0 ||
       Object.keys(menuItems.value).length > 0 ||
-      hasZoneEntries(`${zoneNamespace}.lifecycle-buttons-card.prepend`) ||
-      hasZoneEntries(`${zoneNamespace}.lifecycle-buttons-card.append`))
+      hasZoneActions.value)
 );
 </script>

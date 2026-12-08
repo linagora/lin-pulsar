@@ -30,6 +30,8 @@
     v-bind="uiProps.card"
     class="q-mb-md q-px-md generic-sortable-list-card"
     data-cy="generic-sortable-list-card"
+    @pointerdown.capture="onUserInput"
+    @keydown.capture="onUserInput"
   >
     <q-card-section
       v-bind="uiProps.headerSection"
@@ -60,6 +62,7 @@
         </template>
         <template #append-buttons>
           <q-btn
+            v-if="isCreateAllowed"
             v-bind="uiProps.addButton"
             :label="t('ButtonsCard.add')"
             :disable="isLoading"
@@ -68,6 +71,7 @@
             @click="openCreateDialog"
           />
           <q-btn
+            v-if="isSaveAllowed"
             v-bind="uiProps.saveButton"
             :label="t('ButtonsCard.save')"
             :disable="isLoading || !hasUnsavedChanges"
@@ -151,6 +155,7 @@
           <draggable
             v-model="items"
             v-bind="uiProps.draggable"
+            :disabled="!isReorderAllowed"
             :item-key="itemKey"
           >
             <template #item="{ element: item, index }">
@@ -162,7 +167,10 @@
                   v-if="uiProps.icon?.name"
                   avatar
                   v-bind="uiProps.iconSection"
-                  class="drag-handle cursor-pointer"
+                  :class="[
+                    'drag-handle',
+                    { 'cursor-pointer': isReorderAllowed },
+                  ]"
                 >
                   <q-icon v-bind="uiProps.icon" />
                 </q-item-section>
@@ -173,6 +181,7 @@
                     :index="index"
                   />
                   <LinPulsarZoneRenderer
+                    :key="itemZonesRevision(item)"
                     :zone="beforeFieldValuesZoneName"
                     :entity="item || {}"
                     :instance-id="instanceId"
@@ -206,6 +215,7 @@
                     :index="index"
                   />
                   <LinPulsarZoneRenderer
+                    :key="itemZonesRevision(item)"
                     :zone="afterFieldValuesZoneName"
                     :entity="item || {}"
                     :instance-id="instanceId"
@@ -225,6 +235,7 @@
                       :index="index"
                     />
                     <LinPulsarZoneRenderer
+                      :key="itemZonesRevision(item)"
                       :zone="`${localUiNamespace}.item.actions`"
                       :entity="item || {}"
                       :instance-id="instanceId"
@@ -232,6 +243,7 @@
                       :i18n-scope="i18nScope"
                     />
                     <q-btn
+                      v-if="isUpdateAllowed"
                       v-bind="uiProps.editButton"
                       :label="translateOrDefault('', 'editButton')"
                       :disable="isLoading"
@@ -240,6 +252,7 @@
                       @click="openEditDialog(item)"
                     />
                     <q-btn
+                      v-if="isDeleteAllowed"
                       v-bind="uiProps.deleteButton"
                       :label="translateOrDefault('', 'deleteButton')"
                       :disable="isLoading"
@@ -282,6 +295,7 @@
 
 <script setup lang="ts">
 import type {
+  LinPulsarAttributeConfiguration,
   LinPulsarDraggableProps,
   LinPulsarQBtnProps,
   LinPulsarQCardProps,
@@ -317,6 +331,7 @@ import {
   computed,
   onMounted,
   onUnmounted,
+  reactive,
   ref,
   toRaw,
   useSlots,
@@ -335,6 +350,8 @@ import type {
 } from '../../types/genericSortableListCard';
 import TruncatedItemLabel from '../label/TruncatedItemLabel.vue';
 import ButtonsCard from './ButtonsCard.vue';
+import { useAclRule } from '../../composables/useAclRule';
+import { useActionAcl } from '../../composables/useActionAcl';
 
 const props = withDefaults(defineProps<GenericSortableListCardProps>(), {
   itemKey: 'id',
@@ -342,6 +359,36 @@ const props = withDefaults(defineProps<GenericSortableListCardProps>(), {
   itemMapperFn: (item: Record<string, unknown>) => item,
 });
 const emits = defineEmits<GenericSortableListCardOutputs>();
+
+/**
+ * Whether the entity owning the list is resolved. A card hosted by a details page is rendered before the page has
+ * loaded its entity, and receives an empty object in the meantime: the load and the actions wait for it. Cards
+ * configured without a parent entity are always considered resolved.
+ */
+const isEntityResolved = computed(
+  () => props.entity === undefined || Object.keys(props.entity).length > 0
+);
+
+const { can } = useActionAcl(
+  () => props.acl,
+  () => props.entity,
+  isEntityResolved
+);
+const { isRuleAllowed } = useAclRule();
+
+/** Whether the add button is displayed, according to the `create` ACL. */
+const isCreateAllowed = computed(() => can('create'));
+
+/** Whether the items can be edited and reordered, according to the `update` ACL. */
+const isUpdateAllowed = computed(() => can('update'));
+
+/** Whether the items can be deleted, according to the `delete` ACL. */
+const isDeleteAllowed = computed(() => can('delete'));
+
+/** Whether the save button is displayed: only the updates and the deletions of the items are saved by it. */
+const isSaveAllowed = computed(
+  () => isUpdateAllowed.value || isDeleteAllowed.value
+);
 
 const localI18nScope = computed(() => {
   const prefix = props.i18nScope || props.instanceId;
@@ -477,15 +524,28 @@ const uiProps = computed<GenericSortableListCardUIProps>(() => ({
 }));
 
 /**
+ * Whether the items can be reordered: their `update` ACL is allowed and the design does not disable the dragging.
+ */
+const isReorderAllowed = computed(
+  () => isUpdateAllowed.value && !uiProps.value.draggable.disabled
+);
+
+/**
  * Items whose value and/or effective position (current index, as a 1-based `orderKey`) diverges
  * from the last loaded state — dragging is just another way that can happen, so it needs no
  * separate tracking. Both sides are compared at their effective position, not their raw stored
  * `orderKey`, so non-contiguous stored values (e.g. 5/10/15) don't flag every item as changed
  * right after load. Items missing from `initialItems`, such as one dragged in from another list
  * sharing the same `group`, are excluded: there is no baseline to diff them against.
+ * Empty when the `update` ACL is refused: deleting an item shifts the position of the following
+ * ones, which must not be saved against that ACL.
  */
-const pendingUpdates = computed<ChangedItem[]>(() =>
-  items.value
+const pendingUpdates = computed<ChangedItem[]>(() => {
+  if (!isUpdateAllowed.value) {
+    return [];
+  }
+
+  return items.value
     .map((item, index) => ({ item, index }))
     .filter(({ item, index }) => {
       const initialIndex = initialItems.findIndex(
@@ -500,15 +560,11 @@ const pendingUpdates = computed<ChangedItem[]>(() =>
         { ...item, [props.orderKey]: index + 1 },
         { ...initialItems[initialIndex], [props.orderKey]: initialIndex + 1 }
       );
-    })
-);
+    });
+});
 
 const hasUnsavedChanges = computed<boolean>(
   () => pendingUpdates.value.length > 0 || pendingDeletions.value.length > 0
-);
-
-const isEntityResolved = computed(
-  () => props.entity === undefined || Object.keys(props.entity).length > 0
 );
 
 watch(
@@ -556,8 +612,9 @@ async function loadData() {
 
 /**
  * Order of a created item: after every stored item. The stored orders can have gaps, such as stored values like
- * 5/10/15, or an item pending deletion: the count of the items would then give an order already taken. The stored
- * items are the loaded ones, without the pending changes: the creation reloads the list, which discards them.
+ * 5/10/15, or a deletion saved while the `update` ACL is refused, which keeps the order of the following items: the
+ * count of the items would then give an order already taken. The stored items are the loaded ones, without the pending
+ * changes: the creation reloads the list, which discards them.
  * @returns The order of the created item, 1 when no stored item has a numeric order.
  */
 function nextStoredOrder(): number {
@@ -570,24 +627,45 @@ function nextStoredOrder(): number {
 }
 
 /**
- * Opens the form dialog used to create a new item, its order following every stored item (`nextStoredOrder`).
+ * Initial data of the creation form: the order of the created item and the default value of the given fields. The form
+ * dialog hides a field whose ACL rule (`acl` of its configuration) is refused with the data of the form: the default
+ * value of such a field is left out, so that the form never sends a value that the user has not seen. A rule can read
+ * the default value of another field, which can be left out in turn: the rules are evaluated again without it, until
+ * every field that keeps its default value is allowed with the data of the form.
+ * @param order - The order of the created item, kept whatever the ACL: it is computed by the card, not entered.
+ * @param prefilledFields - The fields, other than the order field, whose default value is still in the data.
+ * @returns The initial data of the creation form.
+ */
+function creationFormData(
+  order: number,
+  prefilledFields: LinPulsarAttributeConfiguration[]
+): Record<string, unknown> {
+  const formData = prefilledFields.reduce<Record<string, unknown>>(
+    (data, field) =>
+      setNestedValue(data, field.name, field.inputSettings?.defaultValue),
+    { [props.orderKey]: order }
+  );
+  const allowedFields = prefilledFields.filter((field) =>
+    isRuleAllowed(field.acl, formData)
+  );
+
+  return allowedFields.length === prefilledFields.length
+    ? formData
+    : creationFormData(order, allowedFields);
+}
+
+/**
+ * Opens the form dialog used to create a new item, its order following every stored item (`nextStoredOrder`), and its
+ * fields displayed to the user holding their default value (`creationFormData`).
  */
 function openCreateDialog(): void {
-  const initialFormData = props.formFields.reduce<Record<string, unknown>>(
-    (acc, field) => {
-      if (
+  const initialFormData = creationFormData(
+    nextStoredOrder(),
+    props.formFields.filter(
+      (field) =>
         field.name !== props.orderKey &&
         field.inputSettings?.defaultValue !== undefined
-      ) {
-        return setNestedValue(
-          acc,
-          field.name,
-          field.inputSettings.defaultValue
-        );
-      }
-      return acc;
-    },
-    { [props.orderKey]: nextStoredOrder() }
+    )
   );
 
   uiEventSubject.next({
@@ -669,12 +747,74 @@ function openEditDialog(item: Record<string, unknown>): void {
 }
 
 /**
+ * Revision of the components rendered in the zones of each item, keyed by the item key, incremented when an update of
+ * the item is refused (`renderItemZonesAgain`): the zones of that item only are then rendered again from it. A component of these zones keeps
+ * the value it published, such as a toggle field, which watches its item only: without this, it would display a value
+ * that the list does not hold.
+ */
+const itemZonesRevisions = reactive(new Map<unknown, number>());
+
+/**
+ * Revision of the components rendered in the zones of an item, used as their key.
+ * @param item - The item of the zones.
+ * @returns The number of refused updates of the item, 0 when none was refused.
+ */
+function itemZonesRevision(item: Record<string, unknown>): number {
+  return itemZonesRevisions.get(item[props.itemKey]) ?? 0;
+}
+
+/**
+ * Keys of the items whose zones were rendered again after a refused update, until the next user input on the card. A
+ * refused update of such an item comes from the mount of its zones, not from the user: an `EntityAttributeListField`
+ * writing its `defaultValue` into an attribute without value, or an `EntityAttributeTextListField` initializing its
+ * attribute. Rendering the zones again would mount the field again, and it would write again, forever. The end of the
+ * mount is not used instead: the zones load their components asynchronously, and a field may write once its options
+ * are loaded.
+ */
+const itemsRenderedAgain = new Set<unknown>();
+
+/**
+ * Ends the rendering again of the zones of every item: the next refused update follows a user input, such as a toggle
+ * switched again, and renders the zones of its item again. Called on every pointer or key press on the card, before
+ * the pressed component handles it.
+ */
+function onUserInput(): void {
+  itemsRenderedAgain.clear();
+}
+
+/**
+ * Renders again the zones of the item of a refused update, so that the component that published it displays the value
+ * of the item again. Nothing is rendered again for an item of another list, nor for an item whose zones were rendered
+ * again since the last user input on the card (`itemsRenderedAgain`).
+ * @param key - The key of the item of the refused update.
+ */
+function renderItemZonesAgain(key: unknown): void {
+  if (
+    itemsRenderedAgain.has(key) ||
+    !items.value.some((item) => item[props.itemKey] === key)
+  ) {
+    return;
+  }
+
+  itemZonesRevisions.set(key, (itemZonesRevisions.get(key) ?? 0) + 1);
+  itemsRenderedAgain.add(key);
+}
+
+/**
  * Replaces the item matching `updatedItem` on `itemKey` in the local list, without persisting
  * anything — used by the edit dialog (pre-merged with the original item) and by
- * `listenToItemUpdate` events such as a toggle field.
+ * `listenToItemUpdate` events such as a toggle field. Ignored when the `update` ACL is refused:
+ * `pendingUpdates` is then empty, so the change would be displayed but never saved. The zones of
+ * the item are then rendered again (`renderItemZonesAgain`), so that the component that published
+ * the change displays the value of its item again.
  * @param updatedItem - The updated item, matched against the local list on the item key.
  */
 function updateItemLocally(updatedItem: Record<string, unknown>): void {
+  if (!isUpdateAllowed.value) {
+    renderItemZonesAgain(updatedItem[props.itemKey]);
+    return;
+  }
+
   items.value = items.value.map((item) =>
     updatedItem[props.itemKey] === item[props.itemKey] ? updatedItem : item
   );

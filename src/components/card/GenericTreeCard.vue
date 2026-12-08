@@ -44,7 +44,7 @@
       </h4>
       <q-space />
       <ButtonsCard
-        v-if="enableActions"
+        v-if="isActionsAllowed"
         :ui-namespace="localUiNamespace"
         :i18n-scope="localI18nScope"
         :show-confirm-button="false"
@@ -128,6 +128,7 @@ import { fetchAllPages } from '../../services/paginationService';
 import { toTreeNodes } from '../../services/treeService';
 import type { GenericTreeCardProps } from '../../types/genericTreeCard';
 import ButtonsCard from './ButtonsCard.vue';
+import { useActionAcl } from '../../composables/useActionAcl';
 import BlurLoader from '../loader/BlurLoader.vue';
 import GenericTree from '../tree/GenericTree.vue';
 
@@ -139,6 +140,26 @@ const props = withDefaults(defineProps<GenericTreeCardProps>(), {
   searchEnabled: false,
   enableActions: true,
 });
+
+/**
+ * Whether the entity owning the tree is resolved. A card hosted by a details page is rendered
+ * before the page has loaded its entity, and receives an empty object in the meantime: rendering
+ * the endpoint at that point would produce a malformed URL, so the load and the actions wait for
+ * it. Cards configured without a parent entity are always considered resolved, so that their
+ * static endpoint is loaded as usual.
+ */
+const isEntityResolved = computed(
+  () => props.entity === undefined || Object.keys(props.entity).length > 0
+);
+
+const { can } = useActionAcl(
+  () => props.acl,
+  () => props.entity,
+  isEntityResolved
+);
+
+/** Whether the header actions are displayed: they are enabled and their `actions` ACL is allowed. */
+const isActionsAllowed = computed(() => props.enableActions && can('actions'));
 
 const localI18nScope = computed(() => `${props.i18nScope}.GenericTreeCard`);
 const localUiNamespace = computed(
@@ -166,16 +187,6 @@ let abortController: AbortController | undefined;
 const nunjucksContext = computed(() => ({
   entity: props.entity ?? {},
 }));
-
-/**
- * Whether the entity owning the tree is resolved. A card hosted by a details page is rendered
- * before the page has loaded its entity, and receives an empty object in the meantime: rendering
- * the endpoint at that point would produce a malformed URL. Cards configured without a parent
- * entity are always considered resolved, so that their static endpoint is loaded as usual.
- */
-const isEntityResolved = computed(
-  () => props.entity === undefined || Object.keys(props.entity).length > 0
-);
 
 const uiProps = computed(() => ({
   card: ui<LinPulsarQCardProps>(localUiNamespace.value, 'q-card'),

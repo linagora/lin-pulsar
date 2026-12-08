@@ -77,7 +77,16 @@ vi.mock('../../../../src/services/diceBearLoaderService', () => ({
   loadDiceBearStyle: mockLoadDiceBearStyle,
 }));
 
+/**
+ * Resolves the rule of an ACL type as lin-pulsar-core does, then refuses the rules containing `refused`.
+ */
+const mockIsActionAllowed = vi.fn((acl, type) => {
+  const rule = !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
+  return !rule?.includes('refused');
+});
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isActionAllowed: mockIsActionAllowed }),
   LinPulsarZoneRenderer: { template: '<div />' },
   useNunjucks: () => ({ renderString: mockRender }),
   uiEventSubject: { next: mockUiEventNext, subscribe: mockUiEventSubscribe },
@@ -1041,6 +1050,70 @@ describe('Test component: EntityProfilePanel', () => {
       wrapper.vm.onSubmitted({ id: '1' });
 
       expect(mockUiEventNext).not.toHaveBeenCalled();
+    });
+  });
+  describe('Test ACL', () => {
+    const importOptions = {
+      enabled: true,
+      endpoints: { upload: '/avatars', delete: '/avatars' },
+    };
+
+    it.each([
+      ['no ACL', undefined, { update: true, avatar: true }],
+      ['a refused rule', ['refused'], { update: false, avatar: false }],
+      [
+        'a default rule with an overridden type',
+        { default: ['refused'], avatar: ['allowed'] },
+        { update: false, avatar: true },
+      ],
+      [
+        'an empty rule lifting the default for a type',
+        { default: ['refused'], update: [] },
+        { update: true, avatar: false },
+      ],
+    ])('should allow the actions with %s', (_, acl, expected) => {
+      wrapper = createWrapper({ acl, importOptions, entity: { id: '1' } });
+
+      expect({
+        update: wrapper.vm.isUpdateAllowed,
+        avatar: wrapper.vm.isAvatarAllowed,
+      }).toEqual(expected);
+    });
+
+    it('should evaluate the ACL with the entity of the panel', () => {
+      const entity = { id: '1', email: 'john@example.com' };
+      wrapper = createWrapper({ acl: ['allowed'], entity });
+
+      expect(wrapper.vm.isUpdateAllowed).toBe(true);
+      expect(mockIsActionAllowed).toHaveBeenCalledWith(
+        ['allowed'],
+        'update',
+        entity
+      );
+    });
+
+    it('should hide the actions while the entity is not loaded, then display them once it is', async () => {
+      wrapper = createWrapper({ importOptions, entity: {} });
+
+      expect(wrapper.vm.isUpdateAllowed).toBe(false);
+      expect(wrapper.vm.isAvatarAllowed).toBe(false);
+      expect(mockIsActionAllowed).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ entity: { id: '1' } });
+
+      expect(wrapper.vm.isUpdateAllowed).toBe(true);
+      expect(wrapper.vm.isAvatarAllowed).toBe(true);
+    });
+
+    it('should hide the actions without update endpoint nor enabled import, even when allowed', () => {
+      wrapper = createWrapper({
+        acl: ['allowed'],
+        updateEndpoint: undefined,
+        importOptions: { ...importOptions, enabled: false },
+      });
+
+      expect(wrapper.vm.isUpdateAllowed).toBe(false);
+      expect(wrapper.vm.isAvatarAllowed).toBe(false);
     });
   });
 });

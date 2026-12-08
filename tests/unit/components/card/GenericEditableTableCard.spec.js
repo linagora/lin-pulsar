@@ -40,9 +40,22 @@ const mockTranslateOrDefault = vi.fn((defaultValue) => defaultValue);
 const mockHttpDelete = vi.fn(() => Promise.resolve({ data: {} }));
 const mockSubscription = { unsubscribe: vi.fn() };
 const mockSubscribe = vi.fn(() => mockSubscription);
+const mockHasAllowedZoneEntries = vi.fn(() => false);
+
+/**
+ * Resolves the rule of an ACL type as lin-pulsar-core does, then refuses the rules containing `refused`.
+ */
+const mockIsActionAllowed = vi.fn((acl, type) => {
+  const rule = !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
+  return !rule?.includes('refused');
+});
 
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isActionAllowed: mockIsActionAllowed }),
   LinPulsarZoneRenderer: { template: '<div />' },
+  useLinPulsarZoneStore: () => ({
+    hasAllowedZoneEntries: mockHasAllowedZoneEntries,
+  }),
   getHttpClient: () => ({
     get: mockHttpGet,
     post: mockHttpPost,
@@ -117,11 +130,13 @@ describe('Test component: GenericEditableTableCard', () => {
   /**
    * Mounts the component with the default props merged with the given overrides.
    * @param props - Props overriding the default ones.
+   * @param slots - Slots given to the component.
    * @returns The mounted wrapper.
    */
-  function mountComponent(props = {}) {
+  function mountComponent(props = {}, slots = {}) {
     return shallowMount(GenericEditableTableCard, {
       props: { ...defaultProps, ...props },
+      slots,
     });
   }
 
@@ -179,6 +194,51 @@ describe('Test component: GenericEditableTableCard', () => {
         wrapper.vm.columns.filter((column) => column.name === 'table_actions')
       ).toHaveLength(1);
       expect(wrapper.vm.columns[1].align).toBe('left');
+    });
+
+    describe('without row action', () => {
+      /**
+       * Whether the actions column is in the columns of the mounted wrapper.
+       * @returns True when the actions column is appended.
+       */
+      function hasActionsColumn() {
+        return wrapper.vm.columns.some(
+          (column) => column.name === 'table_actions'
+        );
+      }
+
+      it.each([
+        ['a read-only card', { readOnly: true }],
+        [
+          'a card whose ACL refuses the edit and delete buttons',
+          { acl: { create: ['allowed'], default: ['refused'] } },
+        ],
+      ])('should not append the actions column for %s', (_, props) => {
+        wrapper = mountComponent(props);
+
+        expect(wrapper.vm.hasRowActions).toBe(false);
+        expect(hasActionsColumn()).toBe(false);
+        expect(mockHasAllowedZoneEntries).toHaveBeenCalledWith(
+          'test-namespace.generic-editable-table-card.row-actions',
+          defaultProps.entity
+        );
+      });
+
+      it('should append the actions column when the row actions zone holds an allowed entry', () => {
+        mockHasAllowedZoneEntries.mockReturnValueOnce(true);
+        wrapper = mountComponent({ readOnly: true });
+
+        expect(hasActionsColumn()).toBe(true);
+      });
+
+      it.each(['prepend-row-actions', 'append-row-actions'])(
+        'should append the actions column when the %s slot is provided',
+        (slot) => {
+          wrapper = mountComponent({ readOnly: true }, { [slot]: '<span />' });
+
+          expect(hasActionsColumn()).toBe(true);
+        }
+      );
     });
   });
 
@@ -660,6 +720,105 @@ describe('Test component: GenericEditableTableCard', () => {
       wrapper.unmount();
 
       expect(mockSubscription.unsubscribe).toHaveBeenCalled();
+    });
+  });
+  describe('Test ACL', () => {
+    /**
+     * Reads the actions of the card allowed for the mounted wrapper.
+     * @returns The allowed state of each action.
+     */
+    function allowedActions() {
+      return {
+        create: wrapper.vm.isCreateAllowed,
+        update: wrapper.vm.isUpdateAllowed,
+        delete: wrapper.vm.isDeleteAllowed,
+      };
+    }
+
+    it.each([
+      ['no ACL', undefined, { create: true, update: true, delete: true }],
+      [
+        'a rule applied to all the actions',
+        ['refused'],
+        { create: false, update: false, delete: false },
+      ],
+      [
+        'a default rule with an overridden type',
+        { default: ['refused'], delete: ['allowed'] },
+        { create: false, update: false, delete: true },
+      ],
+      [
+        'an empty rule lifting the default for a type',
+        { default: ['refused'], update: [] },
+        { create: false, update: true, delete: false },
+      ],
+    ])('should allow the actions with %s', (_, acl, expected) => {
+      wrapper = mountComponent({ acl });
+
+      expect(allowedActions()).toEqual(expected);
+    });
+
+    it('should evaluate the ACL with the entity of the card', () => {
+      wrapper = mountComponent({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isCreateAllowed).toBe(true);
+      expect(mockIsActionAllowed).toHaveBeenCalledWith(
+        ['allowed'],
+        'create',
+        defaultProps.entity
+      );
+    });
+
+    it('should hide the actions while the entity of the card is not loaded, then display them once it is', async () => {
+      wrapper = mountComponent({ entity: {} });
+
+      expect(allowedActions()).toEqual({
+        create: false,
+        update: false,
+        delete: false,
+      });
+      expect(mockIsActionAllowed).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ entity: defaultProps.entity });
+
+      expect(allowedActions()).toEqual({
+        create: true,
+        update: true,
+        delete: true,
+      });
+    });
+
+    it('should allow the actions of a card without parent entity', () => {
+      wrapper = mountComponent({ entity: undefined });
+
+      expect(allowedActions()).toEqual({
+        create: true,
+        update: true,
+        delete: true,
+      });
+    });
+
+    it('should hide the actions of a read-only card, even when allowed', () => {
+      wrapper = mountComponent({ acl: ['allowed'], readOnly: true });
+
+      expect(allowedActions()).toEqual({
+        create: false,
+        update: false,
+        delete: false,
+      });
+    });
+
+    it('should hide the actions without endpoint, even when allowed', () => {
+      wrapper = mountComponent({
+        acl: ['allowed'],
+        endpoints: { find: defaultProps.endpoints.find },
+      });
+
+      expect(allowedActions()).toEqual({
+        create: false,
+        update: false,
+        delete: false,
+      });
     });
   });
 });

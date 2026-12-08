@@ -80,6 +80,7 @@
           >
             <template #append-buttons>
               <LinPulsarZoneRenderer
+                v-if="isActionsAllowed"
                 :zone="`${instanceId}.header.actions`"
                 :entity="entity || {}"
                 :instance-id="instanceId"
@@ -88,7 +89,7 @@
                 :parent-path="parentPath"
               />
               <q-btn
-                v-if="options.editPath"
+                v-if="isEditAllowed"
                 v-bind="uiProps.editButton"
                 class="buttons-card--edit-button"
                 :label="t('ButtonsCard.edit')"
@@ -202,6 +203,7 @@ import ButtonsCard from '../components/card/ButtonsCard.vue';
 import EntityDetailsCard from '../components/card/EntityDetailsCard.vue';
 import { useApiEndpointContext } from '../composables/useApiEndpointContext';
 import { useRoutePathContext } from '../composables/useRoutePathContext';
+import { useActionAcl } from '../composables/useActionAcl';
 import type { ModuleGenericDetailsPageOptions } from '../types/ModuleGenericDetailsPageOptions';
 
 const route = useRoute();
@@ -226,6 +228,29 @@ const { ui } = useUiDesign();
 const { renderString } = useNunjucks();
 
 const entity = ref<Record<string, unknown> | null>(null);
+
+/**
+ * Whether the entity is loaded. The actions wait for it: evaluated with an empty entity, a rule on its attributes could
+ * allow them until the load ends, and the edit path would be rendered without its identifier.
+ */
+const isEntityLoaded = computed(() => entity.value !== null);
+
+const { can } = useActionAcl(
+  () => options.value.acl,
+  () => entity.value,
+  isEntityLoaded
+);
+
+/**
+ * Whether the edit button is displayed: an edit path is set and the `edit` ACL is allowed for the loaded entity.
+ */
+const isEditAllowed = computed(() => !!options.value.editPath && can('edit'));
+
+/**
+ * Whether the components of the `header.actions` zone are displayed: the `actions` ACL is allowed for the loaded
+ * entity.
+ */
+const isActionsAllowed = computed(() => can('actions'));
 const isLoading = ref<boolean>(false);
 let eventSubscription: Subscription;
 // A load may end after the page is left (another entity, another module): it must then neither notify nor navigate.

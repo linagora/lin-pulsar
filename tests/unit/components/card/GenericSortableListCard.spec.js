@@ -38,12 +38,36 @@ const mockHttpGet = vi.fn();
 const mockHttpPost = vi.fn(() => Promise.resolve({ data: {} }));
 const mockHttpPut = vi.fn(() => Promise.resolve({ data: {} }));
 const mockHttpDelete = vi.fn(() => Promise.resolve({ data: {} }));
+/** Design props returned for the `draggable` component. */
+let mockDraggableUi = {};
+
+/**
+ * Resolves the rule of an ACL type as lin-pulsar-core does, then refuses the rules containing `refused`.
+ */
+const mockIsActionAllowed = vi.fn((acl, type) => {
+  const rule = !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
+  return !rule?.includes('refused');
+});
+
+/**
+ * Refuses the display rules containing `refused`, and the rules containing `needsName` evaluated with an entity
+ * without `name`.
+ */
+const mockIsAllowed = vi.fn(
+  (rule, entity) =>
+    !rule?.includes('refused') &&
+    (!rule?.includes('needsName') || entity?.name != null)
+);
 
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { deepEqual, getNestedValue, setNestedValue } = await vi.importActual(
     '@linagora/lin-pulsar-core'
   );
   return {
+    useLinPulsarAcl: () => ({
+      isActionAllowed: mockIsActionAllowed,
+      isAllowed: mockIsAllowed,
+    }),
     getNestedValue,
     setNestedValue,
     getHttpClient: () => ({
@@ -60,7 +84,10 @@ vi.mock('@linagora/lin-pulsar-core', async () => {
     useNotify: () => ({
       Notify: mockNotify,
     }),
-    useUiDesign: () => ({ ui: () => ({}) }),
+    useUiDesign: () => ({
+      ui: (_namespace, component) =>
+        component === 'draggable' ? mockDraggableUi : {},
+    }),
     useLinPulsarZoneStore: () => ({
       hasZoneEntries: (zone) => (mockZones[zone]?.length ?? 0) > 0,
     }),
@@ -167,6 +194,7 @@ describe('Test component: GenericSortableListCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockZones = {};
+    mockDraggableUi = {};
     mockResizeCallback = undefined;
     mockHttpGet.mockResolvedValue(singlePageResponse([]));
     wrapper = mountComponent();
@@ -723,6 +751,94 @@ describe('Test component: GenericSortableListCard', () => {
         order: 1,
       });
     });
+
+    it('should leave out the default value of a field hidden by its ACL rule', () => {
+      wrapper = mountComponent({
+        formFields: [
+          {
+            ...defaultProps.formFields[0],
+            inputSettings: { defaultValue: 'unnamed' },
+          },
+          {
+            name: 'login',
+            type: 'String',
+            input: 'Text',
+            acl: ['refused'],
+            inputSettings: { defaultValue: 'jdoe' },
+          },
+        ],
+      });
+
+      wrapper.vm.openCreateDialog();
+
+      const event = uiEventSubject.next.mock.calls[0][0];
+      expect(event.data.initialFormData).toEqual({ name: 'unnamed', order: 1 });
+    });
+
+    it('should evaluate the ACL rule of a field with the default values of the other fields', () => {
+      wrapper = mountComponent({
+        formFields: [
+          {
+            ...defaultProps.formFields[0],
+            inputSettings: { defaultValue: 'unnamed' },
+          },
+          {
+            name: 'login',
+            type: 'String',
+            input: 'Text',
+            acl: ['needsName'],
+            inputSettings: { defaultValue: 'jdoe' },
+          },
+        ],
+      });
+
+      wrapper.vm.openCreateDialog();
+
+      const event = uiEventSubject.next.mock.calls[0][0];
+      expect(event.data.initialFormData).toEqual({
+        name: 'unnamed',
+        login: 'jdoe',
+        order: 1,
+      });
+    });
+
+    it('should leave out a default value whose ACL rule reads the default value of a hidden field', () => {
+      wrapper = mountComponent({
+        formFields: [
+          {
+            ...defaultProps.formFields[0],
+            acl: ['refused'],
+            inputSettings: { defaultValue: 'unnamed' },
+          },
+          {
+            name: 'login',
+            type: 'String',
+            input: 'Text',
+            acl: ['needsName'],
+            inputSettings: { defaultValue: 'jdoe' },
+          },
+        ],
+      });
+
+      wrapper.vm.openCreateDialog();
+
+      const event = uiEventSubject.next.mock.calls[0][0];
+      expect(event.data.initialFormData).toEqual({ order: 1 });
+    });
+
+    it('should keep the computed order when the order field is hidden by its ACL rule', () => {
+      wrapper = mountComponent({
+        formFields: [
+          defaultProps.formFields[0],
+          { ...defaultProps.formFields[1], acl: ['refused'] },
+        ],
+      });
+
+      wrapper.vm.openCreateDialog();
+
+      const event = uiEventSubject.next.mock.calls[0][0];
+      expect(event.data.initialFormData).toEqual({ order: 1 });
+    });
   });
 
   describe('Test function: createItem', () => {
@@ -965,6 +1081,29 @@ describe('Test component: GenericSortableListCard', () => {
 
       expect(wrapper.vm.hasUnsavedChanges).toBe(false);
     });
+
+    it.each([
+      ['refused for all the actions', ['refused']],
+      ['refused while the deletion is allowed', { update: ['refused'] }],
+    ])(
+      'should leave the list untouched when the update ACL is %s',
+      async (_, acl) => {
+        wrapper = mountComponent({ acl });
+        await flushPromises();
+
+        wrapper.vm.updateItemLocally({
+          id: 'item-2',
+          order: 2,
+          name: 'Renamed',
+        });
+
+        expect(wrapper.vm.items).toEqual([
+          { id: 'item-1', order: 1, name: 'First' },
+          { id: 'item-2', order: 2, name: 'Second' },
+        ]);
+        expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+      }
+    );
 
     it('should leave the list untouched when no item matches the updated one', () => {
       wrapper.vm.updateItemLocally({ id: 'unknown', order: 9, name: 'Ghost' });
@@ -1504,6 +1643,94 @@ describe('Test component: GenericSortableListCard', () => {
       expect(wrapper.vm.hasUnsavedChanges).toBe(false);
     });
 
+    it('should ignore the events when the update ACL is refused', async () => {
+      wrapper = mountComponent({
+        listenToItemUpdate: 'update:entity',
+        acl: ['refused'],
+      });
+      await flushPromises();
+
+      emitEntityUpdate({ id: 'item-2', order: 2, name: 'Renamed' });
+
+      expect(wrapper.vm.items).toEqual([
+        { id: 'item-1', order: 1, name: 'First' },
+        { id: 'item-2', order: 2, name: 'Second' },
+      ]);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+    });
+
+    /**
+     * Reads the revision of the zones of each loaded item.
+     * @returns The revision of the zones of `item-1` and `item-2`.
+     */
+    function itemZonesRevisions() {
+      return [
+        wrapper.vm.itemZonesRevision({ id: 'item-1' }),
+        wrapper.vm.itemZonesRevision({ id: 'item-2' }),
+      ];
+    }
+
+    it('should render the zones of the updated item again at each event refused by the update ACL after a user input', async () => {
+      wrapper = mountComponent({
+        listenToItemUpdate: 'update:entity',
+        acl: ['refused'],
+      });
+      await flushPromises();
+
+      expect(itemZonesRevisions()).toEqual([0, 0]);
+      emitEntityUpdate({ id: 'item-2', order: 2, disabled: true });
+      expect(itemZonesRevisions()).toEqual([0, 1]);
+      wrapper.vm.onUserInput();
+      emitEntityUpdate({ id: 'item-2', order: 2, disabled: true });
+      expect(itemZonesRevisions()).toEqual([0, 2]);
+    });
+
+    it('should not render the zones of an item again for the events refused before a user input, such as a field writing its default value on mount', async () => {
+      wrapper = mountComponent({
+        listenToItemUpdate: 'update:entity',
+        acl: ['refused'],
+      });
+      await flushPromises();
+
+      emitEntityUpdate({ id: 'item-2', order: 2, type: 'default' });
+      emitEntityUpdate({ id: 'item-2', order: 2, type: 'default' });
+      emitEntityUpdate({ id: 'item-2', order: 2, type: 'default' });
+
+      expect(itemZonesRevisions()).toEqual([0, 1]);
+    });
+
+    it('should render the zones of another item again before a user input', async () => {
+      wrapper = mountComponent({
+        listenToItemUpdate: 'update:entity',
+        acl: ['refused'],
+      });
+      await flushPromises();
+
+      emitEntityUpdate({ id: 'item-2', order: 2, disabled: true });
+      emitEntityUpdate({ id: 'item-1', order: 1, disabled: true });
+
+      expect(itemZonesRevisions()).toEqual([1, 1]);
+    });
+
+    it('should render no zone again for a refused event about an item of another list', async () => {
+      wrapper = mountComponent({
+        listenToItemUpdate: 'update:entity',
+        acl: ['refused'],
+      });
+      await flushPromises();
+
+      emitEntityUpdate({ id: 'other-item', order: 1, disabled: true });
+
+      expect(itemZonesRevisions()).toEqual([0, 0]);
+      expect(wrapper.vm.itemZonesRevision({ id: 'other-item' })).toBe(0);
+    });
+
+    it('should not render the item zones again when the update ACL is allowed', () => {
+      emitEntityUpdate({ id: 'item-2', order: 2, name: 'Renamed' });
+
+      expect(itemZonesRevisions()).toEqual([0, 0]);
+    });
+
     it('should ignore events with null data', () => {
       mockUiEventCallback({ key: 'update:entity', data: null });
 
@@ -1579,6 +1806,156 @@ describe('Test component: GenericSortableListCard', () => {
       reportResize([{ target: {} }]);
 
       expect(wrapper.vm.itemActionsWidth).toBe('100px');
+    });
+  });
+  describe('Test ACL', () => {
+    /**
+     * Reads the actions of the card allowed for the mounted wrapper.
+     * @returns The allowed state of each action.
+     */
+    function allowedActions() {
+      return {
+        create: wrapper.vm.isCreateAllowed,
+        update: wrapper.vm.isUpdateAllowed,
+        delete: wrapper.vm.isDeleteAllowed,
+        save: wrapper.vm.isSaveAllowed,
+      };
+    }
+
+    it.each([
+      [
+        'no ACL',
+        undefined,
+        { create: true, update: true, delete: true, save: true },
+      ],
+      [
+        'a rule applied to all the actions',
+        ['refused'],
+        { create: false, update: false, delete: false, save: false },
+      ],
+      [
+        'a default rule with an overridden type',
+        { default: ['refused'], delete: ['allowed'] },
+        { create: false, update: false, delete: true, save: true },
+      ],
+      [
+        'an empty rule lifting the default for a type',
+        { default: ['refused'], update: [] },
+        { create: false, update: true, delete: false, save: true },
+      ],
+      [
+        'the creation allowed only',
+        { default: ['refused'], create: ['allowed'] },
+        { create: true, update: false, delete: false, save: false },
+      ],
+    ])('should allow the actions with %s', (_, acl, expected) => {
+      wrapper = mountComponent({ acl });
+
+      expect(allowedActions()).toEqual(expected);
+    });
+
+    it.each([
+      ['allowed and the design enables the dragging', undefined, {}, true],
+      ['refused', ['refused'], {}, false],
+      [
+        'allowed but the design disables the dragging',
+        undefined,
+        { disabled: true },
+        false,
+      ],
+    ])(
+      'should allow the reordering when the update ACL is %s',
+      (_, acl, draggableUi, expected) => {
+        mockDraggableUi = draggableUi;
+        wrapper = mountComponent({ acl });
+
+        expect(wrapper.vm.isReorderAllowed).toBe(expected);
+      }
+    );
+
+    it('should hide the actions while the entity of the card is not loaded, then display them once it is', async () => {
+      wrapper = mountComponent({ entity: {} });
+
+      expect(allowedActions()).toEqual({
+        create: false,
+        update: false,
+        delete: false,
+        save: false,
+      });
+      expect(mockIsActionAllowed).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ entity: defaultProps.entity });
+
+      expect(allowedActions()).toEqual({
+        create: true,
+        update: true,
+        delete: true,
+        save: true,
+      });
+    });
+
+    it('should evaluate the ACL with the entity of the card', () => {
+      wrapper = mountComponent({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isUpdateAllowed).toBe(true);
+      expect(mockIsActionAllowed).toHaveBeenCalledWith(
+        ['allowed'],
+        'update',
+        defaultProps.entity
+      );
+    });
+
+    describe('with the update ACL refused and the delete ACL allowed', () => {
+      beforeEach(async () => {
+        mockHttpGet.mockResolvedValue(
+          singlePageResponse([
+            { id: 'item-1', order: 1, name: 'First' },
+            { id: 'item-2', order: 2, name: 'Second' },
+            { id: 'item-3', order: 3, name: 'Third' },
+          ])
+        );
+        wrapper = mountComponent({
+          acl: { update: ['refused'], delete: [] },
+        });
+        await flushPromises();
+        wrapper.vm.deleteItemLocally(
+          { id: 'item-1', order: 1, name: 'First' },
+          0
+        );
+      });
+
+      it('should track no update when a deletion shifts the following items', () => {
+        expect(wrapper.vm.pendingUpdates).toEqual([]);
+        expect(wrapper.vm.hasUnsavedChanges).toBe(true);
+      });
+
+      it('should save the deletion only, without any PUT', async () => {
+        await wrapper.vm.saveChanges();
+
+        expect(mockHttpDelete).toHaveBeenCalledExactlyOnceWith(
+          '/api/parents/parent-1/items/item-1'
+        );
+        expect(mockHttpPut).not.toHaveBeenCalled();
+        expect(mockNotify).toHaveBeenCalledWith({
+          type: 'positive',
+          message: 'translated:saveChangesSuccess',
+        });
+      });
+
+      it('should create the next item after the stored orders kept by the deletion', async () => {
+        mockHttpGet.mockResolvedValue(
+          singlePageResponse([
+            { id: 'item-2', order: 2, name: 'Second' },
+            { id: 'item-3', order: 3, name: 'Third' },
+          ])
+        );
+        await wrapper.vm.saveChanges();
+
+        wrapper.vm.openCreateDialog();
+
+        const event = uiEventSubject.next.mock.calls.at(-1)[0];
+        expect(event.data.initialFormData).toEqual({ order: 4 });
+      });
     });
   });
 });

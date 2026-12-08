@@ -24,7 +24,10 @@
  * LinOpenFactory software.
  */
 
-import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core';
+import type {
+  AclConfig,
+  LinPulsarAttributeConfiguration,
+} from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps } from './common';
 import type { AvatarOptions } from './diceBear';
 import type { FieldFormatter } from './ModuleGenericDetailsPageOptions';
@@ -178,6 +181,14 @@ export interface EntityProfilePanelProps extends CommonComponentProps {
    * default body `{}`, which sends none of the submitted form values.
    */
   updateBody?: Record<string, unknown>;
+
+  /**
+   * Optional ACL of the actions of the panel, evaluated with `entity`: either a rule applied to all its actions, or a
+   * rule per ACL type. ACL types: `update` (edit button, displayed only with `updateEndpoint`), `avatar` (upload and
+   * deletion menu of the avatar, displayed only when `importOptions` is enabled). It does not apply to the display of
+   * the panel. No ACL allows every action.
+   */
+  acl?: AclConfig;
 }
 
 /**

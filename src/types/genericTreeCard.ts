@@ -24,7 +24,7 @@
  * LinOpenFactory software.
  */
 
-import type { TreeNodeType } from '@linagora/lin-pulsar-core';
+import type { AclConfig, TreeNodeType } from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps } from './common';
 
 /**
@@ -111,4 +111,11 @@ export interface GenericTreeCardProps extends CommonComponentProps {
    * @default true
    */
   enableActions?: boolean;
+
+  /**
+   * Optional ACL of the actions of the card, evaluated with `entity`: either a rule applied to all its actions, or a
+   * rule per ACL type. ACL types: `actions` (header actions, displayed only when `enableActions` is enabled too). It
+   * does not apply to the display of the card. No ACL allows every action.
+   */
+  acl?: AclConfig;
 }

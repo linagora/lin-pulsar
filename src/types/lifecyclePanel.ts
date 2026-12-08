@@ -24,7 +24,10 @@
  * LinOpenFactory software.
  */
 
-import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core';
+import type {
+  AclConfig,
+  LinPulsarAttributeConfiguration,
+} from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps } from './common';
 
 /**
@@ -271,6 +274,14 @@ export interface LifecyclePanelProps extends CommonComponentProps {
    * @default {}
    */
   actions?: Partial<Record<LifecycleActionKey, LifecycleAction>>;
+
+  /**
+   * Optional ACL of the actions of the panel, evaluated with `entity`: either a rule applied to all its actions, or a
+   * rule per ACL type. ACL types: `actions` (lifecycle actions of the dropdowns and of the banners, displayed only when
+   * configured in `actions`). The banners, the info texts and the status of the entity stay displayed. It does not
+   * apply to the display of the panel. No ACL allows every action.
+   */
+  acl?: AclConfig;
 }
 
 /**
