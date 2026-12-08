@@ -21,16 +21,17 @@ zone per item declared in the host configuration.
 
 ## **⚙️ Props**
 
-| Prop name     | Type                              | Default | Description                                                                                                                 |
-| ------------- | --------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `items`       | `string[]`                        | —       | Names of the menu rows, in display order: each is the named slot of the row and, with `zone`, the suffix of its plugin zone |
-| `zone`        | `Boolean`                         | `false` | Renders each row from its plugin zone `${uiNamespace}.menu-button.${item}` instead of its named slot                        |
-| `disable`     | `Boolean`                         | `false` | Disables the button, preventing the menu from opening                                                                       |
-| `entity`      | `Record<string, unknown> \| null` | —       | Entity associated with the current context, forwarded to the item zones. Injected by the hosting zone                       |
-| `parent`      | `Record<string, unknown> \| null` | —       | Parent of the entity (e.g. the application owning a role), forwarded to the item zones                                      |
-| `instanceId`  | `String`                          | —       | Module instance identifier, forwarded to the item zones and used as i18n scope fallback                                     |
-| `uiNamespace` | `String`                          | —       | Base UI namespace used for design system customization                                                                      |
-| `i18nScope`   | `String`                          | —       | Identifier used to scope translations                                                                                       |
+| Prop name     | Type                              | Default | Description                                                                                                                  |
+| ------------- | --------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `items`       | `string[]`                        | —       | Names of the menu rows, in display order: each is the named slot of the row and, with `zone`, the suffix of its plugin zone  |
+| `zone`        | `Boolean`                         | `false` | Renders each row from its plugin zone `${uiNamespace}.menu-button.${item}` instead of its named slot                         |
+| `disable`     | `Boolean`                         | `false` | Disables the button, preventing the menu from opening                                                                        |
+| `entity`      | `Record<string, unknown> \| null` | —       | Entity associated with the current context, forwarded to the item zones. Injected by the hosting zone                        |
+| `parent`      | `Record<string, unknown> \| null` | —       | Parent of the entity (e.g. the application owning a role), forwarded to the item zones                                       |
+| `instanceId`  | `String`                          | —       | Module instance identifier, forwarded to the item zones and used as i18n scope fallback                                      |
+| `uiNamespace` | `String`                          | —       | Base UI namespace used for design system customization                                                                       |
+| `i18nScope`   | `String`                          | —       | Identifier used to scope translations                                                                                        |
+| `acl`         | `AclRule`                         | —       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it |
 
 ---
 

@@ -23,14 +23,15 @@ customizable, localized, and reactive select input for predefined value lists.
 
 The component uses the shared `AttributeFieldProps` interface with `FieldListSettings`.
 
-| Prop          | Type                                                 | Required | Description                                                                  |
-| ------------- | ---------------------------------------------------- | -------- | ---------------------------------------------------------------------------- |
-| `instanceId`  | `string`                                             | Yes      | Identifier used for contextual data                                          |
-| `i18nScope`   | `string`                                             | Yes      | I18n scope for localizing the component                                      |
-| `uiNamespace` | `string`                                             | Yes      | Base UI design namespace for styling                                         |
-| `definition`  | `LinPulsarAttributeConfiguration<FieldListSettings>` | Yes      | Attribute definition (name, type, input configuration)                       |
-| `entity`      | `Record<string, unknown>`                            | Yes      | Entity object containing the list attribute value                            |
-| `ignoreRules` | `boolean`                                            | No       | Indicates whether to bypass validation rules for this field (default: false) |
+| Prop          | Type                                                 | Required | Description                                                                                                                                                             |
+| ------------- | ---------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instanceId`  | `string`                                             | Yes      | Identifier used for contextual data                                                                                                                                     |
+| `i18nScope`   | `string`                                             | Yes      | I18n scope for localizing the component                                                                                                                                 |
+| `uiNamespace` | `string`                                             | Yes      | Base UI design namespace for styling                                                                                                                                    |
+| `definition`  | `LinPulsarAttributeConfiguration<FieldListSettings>` | Yes      | Attribute definition (name, type, input configuration)                                                                                                                  |
+| `entity`      | `Record<string, unknown>`                            | Yes      | Entity object containing the list attribute value                                                                                                                       |
+| `ignoreRules` | `boolean`                                            | No       | Indicates whether to bypass validation rules for this field (default: false)                                                                                            |
+| `acl`         | `AclRule`                                            | No       | ACL rule deciding whether the field is displayed, evaluated with `entity`. The field is also hidden when the `acl` of `definition` is refused (see [ACL](../../acl.md)) |
 
 ### AttributeFieldProps Interface
 
@@ -238,7 +239,7 @@ The attribute `name` supports **dot notation** to target values located inside s
    - `defaultValue` (if provided and included in `values` array)
    - `null` (fallback if `defaultValue` is absent or invalid)
 
-2. On mount, if `localValue` is not `null` (i.e. a `defaultValue` was applied) but the entity has no value yet, `updateValue()` is called immediately to propagate the default to the parent
+2. On mount, if `localValue` is not `null` (i.e. a `defaultValue` was applied) but the entity has no value yet, `updateValue()` is called immediately to propagate the default to the parent. A field hidden by its ACL rules does not write it: it writes it once displayed, when its ACL rules become allowed, so that the form never sends a value that the user has not seen
 3. User selects a value from the dropdown
 4. `localValue` is updated via `v-model`
 5. `updateValue()` emits `update:entity` with a new entity object
@@ -378,6 +379,7 @@ const cityDefinition = {
 - Verify initial selected value matches the entity state or default value
 - Verify `update:entity` is emitted on mount when a `defaultValue` is applied and the entity has no existing value
 - Verify `update:entity` is **not** emitted on mount when the entity already has a value
+- Verify `update:entity` is **not** emitted while the field is hidden by its ACL rules, and is emitted once it is displayed
 - Assert `update:entity` emission on selection changes
 - Test default value resolution (entity value → validated defaultValue → null)
 - Test that invalid `defaultValue` (not in `values` array) falls back to `null`

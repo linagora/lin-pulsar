@@ -21,15 +21,16 @@ and internationalization, making it well suited for entity detail and summary vi
 
 ## **⚙️ Props**
 
-| Prop name             | Type                      | Default | Required | Description                                                      |
-| --------------------- | ------------------------- | ------- | -------- | ---------------------------------------------------------------- |
-| `entity`              | `Record<string, unknown>` | —       | Yes      | Entity object containing the attributes to display               |
-| `fieldOrder`          | `string[]`                | `[]`    | No       | Explicit order of fields to render                               |
-| `showRemainingFields` | `Boolean`                 | `false` | No       | Whether to display entity fields not listed in `fieldOrder`      |
-| `isLoading`           | `Boolean`                 | `false` | No       | Enables loading state for all child `InformationCard` components |
-| `uiNamespace`         | `String`                  | —       | Yes      | Base UI namespace used for design system customization           |
-| `i18nScope`           | `String`                  | —       | Yes      | Identifier used to scope translations                            |
-| `formatters`          | `FieldFormatter[]`        | —       | No       | Formatters applied to specific entity attributes before display  |
+| Prop name             | Type                      | Default | Required | Description                                                                                                                  |
+| --------------------- | ------------------------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `entity`              | `Record<string, unknown>` | —       | Yes      | Entity object containing the attributes to display                                                                           |
+| `fieldOrder`          | `string[]`                | `[]`    | No       | Explicit order of fields to render                                                                                           |
+| `showRemainingFields` | `Boolean`                 | `false` | No       | Whether to display entity fields not listed in `fieldOrder`                                                                  |
+| `isLoading`           | `Boolean`                 | `false` | No       | Enables loading state for all child `InformationCard` components                                                             |
+| `uiNamespace`         | `String`                  | —       | Yes      | Base UI namespace used for design system customization                                                                       |
+| `i18nScope`           | `String`                  | —       | Yes      | Identifier used to scope translations                                                                                        |
+| `formatters`          | `FieldFormatter[]`        | —       | No       | Formatters applied to specific entity attributes before display                                                              |
+| `acl`                 | `AclRule`                 | —       | No       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it |
 
 ---
 
@@ -52,8 +53,8 @@ The component determines which fields to display as follows:
 - Field names support **dot notation** to target values located inside sub-objects of the entity (e.g. `extraParameters.login`, resolved with `getNestedValue` from lin-pulsar-core)
 - Missing or `null` values, including unresolvable nested paths, are coerced to an empty string
 - Values are rendered as strings, except fields whose formatter has `type: 'json'`: their value is kept raw so that the `InformationCard` can pretty-print it
-- Each `InformationCard` receives the `entity`, and the `type`, `to` and `routeDependencies` of its field formatter, so
-  that a field with `type: 'link'` is rendered as a link (see [InformationCard links](./InformationCard.md#links))
+- Each `InformationCard` receives the `entity`, and the `type`, `to`, `routeDependencies` and `linkAcl` of its field
+  formatter, so that a field with `type: 'link'` is rendered as a link (see [InformationCard links](./InformationCard.md#links))
 
 > `showRemainingFields` only appends **top-level** keys of the entity; nested attributes must be listed explicitly in `fieldOrder`.
 

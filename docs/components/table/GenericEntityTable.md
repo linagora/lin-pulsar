@@ -16,13 +16,15 @@ It renders a simple table from provided columns and rows, without slots, actions
 
 ## **⚙️ Props**
 
-| Prop          | Type                        | Required | Default | Description                                                     |
-| ------------- | --------------------------- | -------- | ------- | --------------------------------------------------------------- |
-| `columns`     | `GenericTableColumn[]`      | Yes      | -       | Column definitions (Quasar `QTableColumn` + formatting options) |
-| `rows`        | `Record<string, unknown>[]` | Yes      | -       | Table row data                                                  |
-| `rowKey`      | `QTableProps['rowKey']`     | No       | `id`    | Row key for Quasar QTable                                       |
-| `uiNamespace` | `string`                    | Yes      | -       | UI design namespace for custom styling                          |
-| `i18nScope`   | `string`                    | Yes      | -       | i18n scope for translations                                     |
+| Prop          | Type                        | Required | Default | Description                                                                                                                                                |
+| ------------- | --------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columns`     | `GenericTableColumn[]`      | Yes      | -       | Column definitions (Quasar `QTableColumn` + formatting options)                                                                                            |
+| `rows`        | `Record<string, unknown>[]` | Yes      | -       | Table row data                                                                                                                                             |
+| `rowKey`      | `QTableProps['rowKey']`     | No       | `id`    | Row key for Quasar QTable                                                                                                                                  |
+| `uiNamespace` | `string`                    | Yes      | -       | UI design namespace for custom styling                                                                                                                     |
+| `i18nScope`   | `string`                    | Yes      | -       | i18n scope for translations                                                                                                                                |
+| `acl`         | `AclRule`                   | No       | -       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                               |
+| `entity`      | `unknown`                   | No       | -       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one |
 
 ---
 

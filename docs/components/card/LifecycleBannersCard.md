@@ -18,11 +18,13 @@ runs the clicked actions.
 
 ## **⚙️ Props**
 
-| Prop name     | Type                | Default | Description                                            |
-| ------------- | ------------------- | ------- | ------------------------------------------------------ |
-| `banners`     | `LifecycleBanner[]` | —       | Banners to display, in display order                   |
-| `uiNamespace` | `String`            | —       | Base UI namespace used for design system customization |
-| `i18nScope`   | `String`            | —       | Identifier used to scope translations                  |
+| Prop name     | Type                | Default | Description                                                                                                                                                |
+| ------------- | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `banners`     | `LifecycleBanner[]` | —       | Banners to display, in display order                                                                                                                       |
+| `uiNamespace` | `String`            | —       | Base UI namespace used for design system customization                                                                                                     |
+| `i18nScope`   | `String`            | —       | Identifier used to scope translations                                                                                                                      |
+| `acl`         | `AclRule`           | —       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                               |
+| `entity`      | `unknown`           | —       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one |
 
 ### LifecycleBanner
 

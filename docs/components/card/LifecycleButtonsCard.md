@@ -18,14 +18,15 @@ runs with its configured dialog and request.
 
 ## **⚙️ Props**
 
-| Prop name       | Type                                               | Default       | Description                                                                                       |
-| --------------- | -------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
-| `items`         | `Partial<Record<LifecycleButtonType, MenuItem[]>>` | —             | Menu items of each dropdown, indexed by lifecycle type. A dropdown without items is not displayed |
-| `entity`        | `Record<string, unknown>`                          | `{}`          | Entity forwarded to the zones                                                                     |
-| `instanceId`    | `String`                                           | `undefined`   | Instance identifier forwarded to the zones                                                        |
-| `uiNamespace`   | `String`                                           | —             | Base UI namespace used for design system customization                                            |
-| `zoneNamespace` | `String`                                           | `uiNamespace` | Base namespace of the zones, when it differs from `uiNamespace`                                   |
-| `i18nScope`     | `String`                                           | —             | Identifier used to scope translations                                                             |
+| Prop name       | Type                                               | Default       | Description                                                                                                                  |
+| --------------- | -------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `items`         | `Partial<Record<LifecycleButtonType, MenuItem[]>>` | —             | Menu items of each dropdown, indexed by lifecycle type. A dropdown without items is not displayed                            |
+| `entity`        | `Record<string, unknown>`                          | `{}`          | Entity forwarded to the zones                                                                                                |
+| `instanceId`    | `String`                                           | `undefined`   | Instance identifier forwarded to the zones                                                                                   |
+| `uiNamespace`   | `String`                                           | —             | Base UI namespace used for design system customization                                                                       |
+| `zoneNamespace` | `String`                                           | `uiNamespace` | Base namespace of the zones, when it differs from `uiNamespace`                                                              |
+| `i18nScope`     | `String`                                           | —             | Identifier used to scope translations                                                                                        |
+| `acl`           | `AclRule`                                          | `undefined`   | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it |
 
 ---
 
@@ -55,7 +56,9 @@ empty object when not provided), the `instanceId`, the `[ZONE_NAMESPACE].lifecyc
 - A dropdown is displayed when the host provides at least one menu item for its type. Updating `items` adds or removes
   the dropdowns accordingly.
 - The dropdowns are always rendered in the order activation, suspension, then deactivation.
-- The card is not rendered when no dropdown is displayed and no component is registered in its zones.
+- The card is not rendered when no dropdown is displayed and no component is displayed in its zones: a component
+  whose zone entry `acl` is refused for `entity` does not count. A component hiding itself through its own `acl` prop
+  still counts: put its rule on its zone entry (see [ACL](../../acl.md#1-where-a-rule-applies)).
 - Clicking a menu item emits `itemClick` with its key.
 
 ---

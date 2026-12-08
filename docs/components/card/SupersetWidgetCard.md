@@ -27,18 +27,19 @@ It is designed to make Superset dashboards configurable through zones or direct 
 
 ## **⚙️ Props**
 
-| Prop name        | Type                      | Default | Description                                                                                               |
-| ---------------- | ------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
-| `entity`         | `Record<string, unknown>` | `{}`    | Entity made available to the Nunjucks context when rendering the `rlsId`                                  |
-| `supersetDomain` | `string`                  | —       | Base URL of the Apache Superset instance                                                                  |
-| `dashboardSlug`  | `string`                  | —       | Slug identifying the Superset dashboard to embed                                                          |
-| `dashboardId`    | `string`                  | —       | Optional Superset dashboard ID. When omitted, the ID is resolved from `dashboardSlug` through the backend |
-| `rlsId`          | `string`                  | —       | Optional Nunjucks template used to determine the RLS identifier sent when requesting the guest token      |
-| `uiConfig`       | `Record<string, unknown>` | —       | Optional Superset Embedded SDK UI configuration overriding the component defaults                         |
-| `style`          | `string[]`                | —       | CSS classes/styles applied to the root widget container                                                   |
-| `instanceId`     | `string`                  | —       | Instance identifier inherited from `CommonComponentProps`                                                 |
-| `uiNamespace`    | `string`                  | —       | UI namespace inherited from `CommonComponentProps`                                                        |
-| `i18nScope`      | `string`                  | —       | Translation scope inherited from `CommonComponentProps`                                                   |
+| Prop name        | Type                      | Default | Description                                                                                                                                                              |
+| ---------------- | ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entity`         | `Record<string, unknown>` | `{}`    | Entity made available to the Nunjucks context when rendering the `rlsId`                                                                                                 |
+| `supersetDomain` | `string`                  | —       | Base URL of the Apache Superset instance                                                                                                                                 |
+| `dashboardSlug`  | `string`                  | —       | Slug identifying the Superset dashboard to embed                                                                                                                         |
+| `dashboardId`    | `string`                  | —       | Optional Superset dashboard ID. When omitted, the ID is resolved from `dashboardSlug` through the backend                                                                |
+| `rlsId`          | `string`                  | —       | Optional Nunjucks template used to determine the RLS identifier sent when requesting the guest token                                                                     |
+| `uiConfig`       | `Record<string, unknown>` | —       | Optional Superset Embedded SDK UI configuration overriding the component defaults                                                                                        |
+| `style`          | `string[]`                | —       | CSS classes/styles applied to the root widget container                                                                                                                  |
+| `instanceId`     | `string`                  | —       | Instance identifier inherited from `CommonComponentProps`                                                                                                                |
+| `uiNamespace`    | `string`                  | —       | UI namespace inherited from `CommonComponentProps`                                                                                                                       |
+| `i18nScope`      | `string`                  | —       | Translation scope inherited from `CommonComponentProps`                                                                                                                  |
+| `acl`            | `AclRule`                 | —       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it. A hidden card does not mount its dashboard |
 
 ### Type definition
 
@@ -252,13 +253,8 @@ The component manages the complete Superset embedding lifecycle.
 
 ### Mount
 
-When the component is mounted:
-
-```typescript
-onMounted(() => {
-  mountWidget();
-});
-```
+The dashboard is mounted once its mount point is rendered, that is once the card is displayed: a card hidden by its
+ACL rule mounts nothing and requests no guest token.
 
 `mountWidget()`:
 
@@ -269,17 +265,13 @@ onMounted(() => {
 5. Stores the SDK `unmount` function
 6. Disables the loading state
 
+When the card is hidden or the component is destroyed before the end of these steps, the mount is abandoned: a
+dashboard embedded meanwhile is unmounted at once, and a failure is not notified.
+
 ### Unmount
 
-When the component is destroyed:
-
-```typescript
-onBeforeUnmount(() => {
-  unmountFn?.();
-});
-```
-
-the Superset dashboard is explicitly unmounted.
+The Superset dashboard is explicitly unmounted when the card is hidden by its ACL rule and when the component is
+destroyed.
 
 This prevents the embedded dashboard from remaining attached to the DOM after the Vue component has been destroyed.
 

@@ -30,14 +30,15 @@ design system and scoped i18n.
 
 The component uses the shared `AttributeFieldProps` interface with `FieldTextListSettings`.
 
-| Prop          | Type                                                     | Required | Description                                                                  |
-| ------------- | -------------------------------------------------------- | -------- | ---------------------------------------------------------------------------- |
-| `instanceId`  | `string`                                                 | Yes      | Identifier used for contextual data                                          |
-| `i18nScope`   | `string`                                                 | Yes      | I18n scope for localizing the component                                      |
-| `uiNamespace` | `string`                                                 | Yes      | Base UI design namespace for styling                                         |
-| `definition`  | `LinPulsarAttributeConfiguration<FieldTextListSettings>` | Yes      | Attribute definition (name, type, input configuration)                       |
-| `entity`      | `Record<string, unknown>`                                | Yes      | Entity object containing the list attribute value                            |
-| `ignoreRules` | `boolean`                                                | No       | Indicates whether to bypass validation rules for this field (default: false) |
+| Prop          | Type                                                     | Required | Description                                                                                                                                                             |
+| ------------- | -------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instanceId`  | `string`                                                 | Yes      | Identifier used for contextual data                                                                                                                                     |
+| `i18nScope`   | `string`                                                 | Yes      | I18n scope for localizing the component                                                                                                                                 |
+| `uiNamespace` | `string`                                                 | Yes      | Base UI design namespace for styling                                                                                                                                    |
+| `definition`  | `LinPulsarAttributeConfiguration<FieldTextListSettings>` | Yes      | Attribute definition (name, type, input configuration)                                                                                                                  |
+| `entity`      | `Record<string, unknown>`                                | Yes      | Entity object containing the list attribute value                                                                                                                       |
+| `ignoreRules` | `boolean`                                                | No       | Indicates whether to bypass validation rules for this field (default: false)                                                                                            |
+| `acl`         | `AclRule`                                                | No       | ACL rule deciding whether the field is displayed, evaluated with `entity`. The field is also hidden when the `acl` of `definition` is refused (see [ACL](../../acl.md)) |
 
 ### FieldTextListSettings
 
@@ -154,6 +155,11 @@ or `null` attribute as an empty list, a single value (`"A"`) as a list holding i
 an edition form of an entity without values, therefore sends `[]`, and an untouched field always sends what it shows.
 Elsewhere, for example as a filter of `AdvancedSearchCard`, the attribute is left as it is until the user changes the
 list, so that an untouched filter is not sent.
+
+A field hidden by the ACL rule of its configuration (`acl`), evaluated with the entity being set, is not initialized:
+its attribute is left as it is, so that the form does not send an empty list for a field that the user has not seen.
+The rule is evaluated again at each write of the entity: a field displayed after a change of the entity gets its
+initial value with that change.
 
 ---
 

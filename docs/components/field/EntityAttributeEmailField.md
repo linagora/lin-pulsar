@@ -24,14 +24,15 @@ i18n to provide a fully customizable, localized, and reactive email input.
 
 The component uses the shared `AttributeFieldProps` interface with `FieldEmailSettings`.
 
-| Prop          | Type                                                  | Required | Description                                                                  |
-| ------------- | ----------------------------------------------------- | -------- | ---------------------------------------------------------------------------- |
-| `instanceId`  | `string`                                              | Yes      | Identifier used for contextual data                                          |
-| `i18nScope`   | `string`                                              | Yes      | I18n scope for localizing the component                                      |
-| `uiNamespace` | `string`                                              | Yes      | Base UI design namespace for styling                                         |
-| `definition`  | `LinPulsarAttributeConfiguration<FieldEmailSettings>` | Yes      | Attribute definition (name, type, input configuration)                       |
-| `entity`      | `Record<string, unknown>`                             | Yes      | Entity object containing the email attribute value                           |
-| `ignoreRules` | `boolean`                                             | No       | Indicates whether to bypass validation rules for this field (default: false) |
+| Prop          | Type                                                  | Required | Description                                                                                                                                                             |
+| ------------- | ----------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `instanceId`  | `string`                                              | Yes      | Identifier used for contextual data                                                                                                                                     |
+| `i18nScope`   | `string`                                              | Yes      | I18n scope for localizing the component                                                                                                                                 |
+| `uiNamespace` | `string`                                              | Yes      | Base UI design namespace for styling                                                                                                                                    |
+| `definition`  | `LinPulsarAttributeConfiguration<FieldEmailSettings>` | Yes      | Attribute definition (name, type, input configuration)                                                                                                                  |
+| `entity`      | `Record<string, unknown>`                             | Yes      | Entity object containing the email attribute value                                                                                                                      |
+| `ignoreRules` | `boolean`                                             | No       | Indicates whether to bypass validation rules for this field (default: false)                                                                                            |
+| `acl`         | `AclRule`                                             | No       | ACL rule deciding whether the field is displayed, evaluated with `entity`. The field is also hidden when the `acl` of `definition` is refused (see [ACL](../../acl.md)) |
 
 ### AttributeFieldProps Interface
 

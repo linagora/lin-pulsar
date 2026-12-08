@@ -22,13 +22,14 @@ column can override that style locally, for all its chips or for a type.
 
 ## **⚙️ Props**
 
-| Prop name     | Type      | Default | Description                                                                                                  |
-| ------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------ |
-| `entity`      | `unknown` | —       | Item displayed and interpolated in the label. Injected by the hosting zone; in a multi-item column, the item |
-| `type`        | `String`  | —       | Type of the chip, defined as a Nunjucks template rendered with `entity`; selects its design and its label    |
-| `instanceId`  | `String`  | —       | Instance identifier, used as UI namespace and i18n scope fallback                                            |
-| `uiNamespace` | `String`  | —       | Base UI namespace of the local design                                                                        |
-| `i18nScope`   | `String`  | —       | Identifier used to scope translations                                                                        |
+| Prop name     | Type      | Default | Description                                                                                                                  |
+| ------------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `entity`      | `unknown` | —       | Item displayed and interpolated in the label. Injected by the hosting zone; in a multi-item column, the item                 |
+| `type`        | `String`  | —       | Type of the chip, defined as a Nunjucks template rendered with `entity`; selects its design and its label                    |
+| `instanceId`  | `String`  | —       | Instance identifier, used as UI namespace and i18n scope fallback                                                            |
+| `uiNamespace` | `String`  | —       | Base UI namespace of the local design                                                                                        |
+| `i18nScope`   | `String`  | —       | Identifier used to scope translations                                                                                        |
+| `acl`         | `AclRule` | —       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it |
 
 ### Type
 

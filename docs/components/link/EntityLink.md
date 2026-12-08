@@ -21,14 +21,15 @@ dedicated component is needed to expose a link towards the page of a related ent
 
 ## **⚙️ Props**
 
-| Prop name           | Type                              | Default | Description                                                                                                                                  |
-| ------------------- | --------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `to`                | `String`                          | —       | Link destination, defined as a Nunjucks template                                                                                             |
-| `entity`            | `Record<string, unknown> \| null` | —       | Entity used to render the destination and interpolate the label. Injected by the hosting zone                                                |
-| `routeDependencies` | `String[]`                        | —       | Paths of the values the `to` template needs (e.g. `["entity.id"]`): while any is empty the label is rendered as plain text instead of a link |
-| `instanceId`        | `String`                          | —       | Instance identifier, used as i18n scope fallback                                                                                             |
-| `uiNamespace`       | `String`                          | —       | Base UI namespace, accepted for zone consistency; the component holds no Quasar element                                                      |
-| `i18nScope`         | `String`                          | —       | Identifier used to scope translations                                                                                                        |
+| Prop name           | Type                              | Default | Description                                                                                                                                                                        |
+| ------------------- | --------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `to`                | `String`                          | —       | Link destination, defined as a Nunjucks template                                                                                                                                   |
+| `entity`            | `Record<string, unknown> \| null` | —       | Entity used to render the destination and interpolate the label. Injected by the hosting zone                                                                                      |
+| `routeDependencies` | `String[]`                        | —       | Paths of the values the `to` template needs (e.g. `["entity.id"]`): while any is empty the label is rendered as plain text instead of a link                                       |
+| `instanceId`        | `String`                          | —       | Instance identifier, used as i18n scope fallback                                                                                                                                   |
+| `uiNamespace`       | `String`                          | —       | Base UI namespace, accepted for zone consistency; the component holds no Quasar element                                                                                            |
+| `i18nScope`         | `String`                          | —       | Identifier used to scope translations                                                                                                                                              |
+| `acl`               | `AclRule`                         | —       | ACL rule of the link, evaluated with `entity`: when it is refused, the label is rendered as plain text, like an unresolved link (see [ACL](../../acl.md)). No rule allows the link |
 
 ### Templating
 
@@ -74,6 +75,8 @@ segments as well as in query strings, for example `/accounts/{{ entity.id | urle
   `\example.com`), which the router resolves against the current route, and one starting with two
   slashes or backslashes (e.g. `//example.com`), which the browser reads as another site. Start the
   template with a literal `/`
+- When the `acl` rule is refused for the entity, the label is also rendered as a plain `span`: the
+  component is never hidden by its rule, only its link
 - The label is the default slot when one is given, otherwise the `title` translation, resolved with
   the entity attributes as interpolation context
 
@@ -135,6 +138,21 @@ The link is declared in the `zones` property of the module host configuration (s
   "props": {
     "to": "/accounts/{{ entity.id }}",
     "routeDependencies": ["entity.id"]
+  }
+}
+```
+
+### Restricted link
+
+The name of the organizational unit is shown to everyone, but it links to its page only for the
+users who can open it:
+
+```json
+{
+  "plugin": "LinPulsar/EntityLink",
+  "props": {
+    "to": "/organizational-units/{{ entity.id }}",
+    "acl": ["canSeeOrganizationalUnit", "{{ entity.id }}"]
   }
 }
 ```

@@ -39,6 +39,7 @@ interface ModuleGenericTablePageOptions {
   keepQueryParams?: string[];
   filters?: LinPulsarFilter[];
   reloadTableOn?: string[];
+  acl?: AclConfig;
 }
 
 interface GenericTableDefaultSort {
@@ -60,6 +61,34 @@ interface GenericTableDefaultSort {
 | `keepQueryParams`  | `string[]`                | Optional. URL query parameter keys to preserve as-is when the active filters are synced to the URL                                         |
 | `filters`          | `LinPulsarFilter[]`       | Optional. Filter definitions rendered by `LinPulsarSmartFilter`. Omitted or empty disables the smart filter                                |
 | `reloadTableOn`    | `string[]`                | Optional. UI event keys (from the `uiEventSubject` bus) triggering a reload of the table data (see [Data Loading](#data-loading))          |
+| `acl`              | `AclConfig`               | Optional. ACL of the actions of the page (see [Access control](#access-control))                                                           |
+
+---
+
+## **Access control**
+
+The `acl` option restricts the actions of the page (see [ACL](../acl.md)). It is either a rule applied to all the
+actions, or a rule per ACL type:
+
+| ACL type | Controlled element                                          | Evaluated with |
+| -------- | ----------------------------------------------------------- | -------------- |
+| `create` | Create button, rendered with `enableActions`                | no entity      |
+| `see`    | See button of each row, unless `enableSeeButton` is `false` | the row        |
+
+```json
+{
+  "instanceId": "moduleGroupsPage",
+  "acl": ["canAccessGroupTab"],
+  "options": {
+    "page": "LinPulsar/GenericTablePage",
+    "acl": { "create": ["canCreateGroup"] }
+  }
+}
+```
+
+- The access to the page itself, and to its navigation menu item, is set by the `acl` at the root of the module
+  configuration, checked by the route guard of lin-pulsar-core.
+- The row actions of the `row-actions` zone are restricted by the `acl` of their zone entries, evaluated with the row.
 
 ---
 
@@ -129,7 +158,7 @@ Includes:
 
 - `ButtonsCard` (local `LinPulsar` component, directly imported)
 - Extension zone for additional buttons, rendered via `LinPulsarZoneRenderer` (Module Federation)
-- A default **Create button**
+- A default **Create button**, hidden when the `create` ACL is refused
 
 #### **Create button behavior**
 
@@ -168,7 +197,7 @@ Renders a table component:
 Each row includes:
 
 - dynamic cells based on column definition
-- a **See button** for navigation to detail page, hidden only when the optional `enableSeeButton` option is explicitly set to `false`
+- a **See button** for navigation to detail page, hidden when the optional `enableSeeButton` option is explicitly set to `false`, or when the `see` ACL is refused for the row
 
 ---
 

@@ -22,6 +22,8 @@ The **LinPulsarSmartFilter** component provides a filtering interface with a tog
 | `filters`          | `LinPulsarFilter[]`                                                  | No       | -       | Active filters currently applied. This is the controlled state: the parent passes back the array received from `update:filters`. Only filters with non-empty values are included.                    |
 | `options`          | `{ filters?: LinPulsarFilter[]; filterSets?: LinPulsarFilterSet[] }` | No       | -       | Available filter definitions (`options.filters`) and saved filter configurations (`options.filterSets`). `options.filters` is the full catalog of filters the user can apply.                        |
 | `isMenuPersistent` | `boolean`                                                            | No       | `false` | When `true`, the dropdown menu ignores outside clicks and stays open. Useful when a dialog opened from inside the menu (e.g. a confirmation or form dialog) would otherwise cause the menu to close. |
+| `acl`              | `AclRule`                                                            | No       | -       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                                         |
+| `entity`           | `unknown`                                                            | No       | -       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one                                           |
 
 ---
 

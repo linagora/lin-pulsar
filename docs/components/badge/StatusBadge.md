@@ -18,11 +18,12 @@ The `StatusBadge` component is a reusable badge component that standardizes the 
 
 The component accepts the following props:
 
-| Prop           | Type     | Description                                                                                                                                                      |
-| -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entity`       | `Object` | The source entity containing the status value                                                                                                                    |
-| `valueKey`     | `String` | The key used to retrieve the badge value from the entity (e.g., `status`, `state`). Supports dot notation for nested attributes (e.g., `extraParameters.status`) |
-| `defaultValue` | `String` | The fallback value to display when the entity or the property at `valueKey` is `null` or `undefined`                                                             |
+| Prop           | Type      | Description                                                                                                                                                      |
+| -------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`       | `Object`  | The source entity containing the status value                                                                                                                    |
+| `valueKey`     | `String`  | The key used to retrieve the badge value from the entity (e.g., `status`, `state`). Supports dot notation for nested attributes (e.g., `extraParameters.status`) |
+| `defaultValue` | `String`  | The fallback value to display when the entity or the property at `valueKey` is `null` or `undefined`                                                             |
+| `acl`          | `AclRule` | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                     |
 
 ### Example Usage
 
