@@ -25,7 +25,9 @@
 -->
 
 <template>
+  <!-- v8 ignore start -->
   <q-table
+    v-if="isAllowedByAcl"
     class="full-width generic-entity-table"
     data-cy="generic-entity-table"
     :columns="columns"
@@ -121,6 +123,7 @@
       </q-tr>
     </template>
   </q-table>
+  <!-- v8 ignore stop -->
 </template>
 
 <script setup lang="ts">
@@ -135,6 +138,7 @@ import {
 import { computed, useSlots } from 'vue';
 import { useColumnZones } from '../../composables/useColumnZones';
 import type { GenericEntityTableProps } from '../../types/genericEntityTable';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const ACTION_SCOPE_NAME = 'actions';
 
@@ -144,6 +148,12 @@ const ACTIONS_COLUMN_NAME = 'table_actions';
 const props = withDefaults(defineProps<GenericEntityTableProps>(), {
   rowKey: 'id',
 });
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const { t, translateOrDefault } = useScopedI18n(
   `${props.i18nScope}.GenericEntityTable`

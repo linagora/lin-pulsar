@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-card
+    v-if="isAllowedByAcl"
     v-bind="uiProps.card"
     class="advanced-search-card"
     data-cy="advanced-search-card"
@@ -84,7 +85,7 @@
     </q-card-section>
 
     <q-slide-transition>
-      <div v-show="isExpanded">
+      <div v-show="isAdvancedSectionDisplayed">
         <q-separator />
         <q-card-section
           v-bind="uiProps.advancedFiltersSection"
@@ -117,6 +118,7 @@
 
 <script setup lang="ts">
 import type {
+  LinPulsarAttributeConfiguration,
   LinPulsarQBtnProps,
   LinPulsarQCardProps,
   LinPulsarQCardSectionProps,
@@ -134,8 +136,17 @@ import type {
   AdvancedSearchCardProps,
 } from '../../types/advancedSearchCard';
 import EntityAttributeField from '../field/EntityAttributeField.vue';
+import { useAclRule } from '../../composables/useAclRule';
+import { useAttributeAcl } from '../../composables/useAttributeAcl';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = defineProps<AdvancedSearchCardProps>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 const emit = defineEmits<AdvancedSearchCardOutputs>();
 
 const localUiNamespace = `${props.uiNamespace}.advanced-search-card`;
@@ -165,28 +176,61 @@ const uiProps = {
 };
 
 const isExpanded = ref(false);
-const localFilters = ref<Record<string, unknown>>(
-  fromDot({ ...props.filters })
-);
+/** The filters nested as the fields read them, set from the `filters` of the host by `receiveFilters`. */
+const localFilters = ref<Record<string, unknown>>({});
 
+const { isAttributeAllowed } = useAttributeAcl(localFilters);
+const { isRuleAllowed } = useAclRule();
+
+/**
+ * Fields whose filter does not apply, since the user could neither see nor clear it: every field when the card is
+ * refused by its ACL rule, otherwise those whose attribute ACL rule is refused for some filters.
+ * @param filters - The filters, nested as the fields read them, the attribute ACL rules are evaluated with.
+ * @returns The refused fields.
+ */
+function refusedFields(
+  filters: Record<string, unknown>
+): LinPulsarAttributeConfiguration[] {
+  if (!isAllowedByAcl.value) {
+    return props.fields;
+  }
+
+  return props.fields.filter((field) => !isRuleAllowed(field.acl, filters));
+}
+
+/**
+ * Default filter fields, rendered in their configured order: those whose attribute ACL rule is allowed, so that a
+ * hidden field leaves no empty column.
+ */
 const defaultFieldsDefinitions = computed(() =>
-  props.fields.filter((field) => props.defaultFieldsNames.includes(field.name))
+  props.fields.filter(
+    (field) =>
+      props.defaultFieldsNames.includes(field.name) && isAttributeAllowed(field)
+  )
 );
 
+/**
+ * Advanced filter fields: those whose attribute ACL rule is allowed. The toggle button is hidden when none is.
+ */
 const advancedFieldsDefinitions = computed(() =>
-  props.fields.filter((field) => props.advancedFieldsNames.includes(field.name))
+  props.fields.filter(
+    (field) =>
+      props.advancedFieldsNames.includes(field.name) &&
+      isAttributeAllowed(field)
+  )
+);
+
+/**
+ * Whether the advanced section is displayed: it is expanded and holds a field. When a filter change refuses every
+ * advanced field, the toggle button is hidden: an expanded section would stay open and empty, with no way to collapse
+ * it. It opens again, still expanded, when one of its fields is allowed again.
+ */
+const isAdvancedSectionDisplayed = computed(
+  () => isExpanded.value && advancedFieldsDefinitions.value.length > 0
 );
 
 const nestedFieldNames = computed(() =>
   props.fields.map((field) => field.name).filter((name) => name.includes('.'))
-);
-
-watch(
-  () => props.filters,
-  (newFilters) => {
-    localFilters.value = fromDot({ ...newFilters });
-  },
-  { deep: true }
 );
 
 /**
@@ -198,7 +242,8 @@ function toggleExpanded(): void {
 
 /**
  * Flattens the nested values written by the fields back to dot-notation
- * filter keys, so the emitted filters stay keyed by field name.
+ * filter keys, so the emitted filters stay keyed by field name. The filter of a field refused by
+ * its attribute ACL rule, evaluated with these filters, is left out (`refusedFields`).
  * @param entity - The entity object updated by the field components.
  * @returns The filters object keyed by field name.
  */
@@ -216,9 +261,31 @@ function toFilters(entity: Record<string, unknown>): Record<string, unknown> {
       filters[name] = value;
     }
   });
+  refusedFields(entity).forEach((field) => delete filters[field.name]);
 
   return filters;
 }
+
+/**
+ * Receives the filters of the host, and receives them again when the ACL rule of the card changes. When a refused field
+ * (`refusedFields`) holds a value, such as a filter the host restored from the URL, the filters are emitted at once
+ * without it: it would otherwise filter the results without being displayed nor cleared. A card refused by its ACL rule
+ * thus clears every filter of its fields.
+ * @param filters - The filters of the host, keyed by field name.
+ */
+function receiveFilters(filters: Record<string, unknown>): void {
+  localFilters.value = fromDot({ ...filters });
+
+  const holdsRefusedFilter = refusedFields(localFilters.value).some(
+    (field) => getNestedValue(localFilters.value, field.name) != null
+  );
+  if (holdsRefusedFilter) {
+    emit('update:filters', toFilters(localFilters.value));
+  }
+}
+
+watch(() => props.filters, receiveFilters, { deep: true, immediate: true });
+watch(isAllowedByAcl, () => receiveFilters(props.filters));
 
 /**
  * Handle filter changes from field components.

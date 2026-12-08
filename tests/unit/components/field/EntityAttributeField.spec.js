@@ -30,7 +30,10 @@ import EntityAttributeField from '../../../../src/components/field/EntityAttribu
 
 const { mockUiEventNext } = vi.hoisted(() => ({ mockUiEventNext: vi.fn() }));
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   uiEventSubject: { next: mockUiEventNext },
 }));
 
@@ -139,6 +142,18 @@ describe('Test component: EntityAttributeField', () => {
         key: 'update:entity',
         data: updatedEntity,
       });
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should leave the ACL rules to its field component, which stays instantiated while they are refused', async () => {
+      await wrapper.setProps({
+        acl: ['refused'],
+        definition: { ...wrapper.props('definition'), acl: ['refused'] },
+      });
+
+      expect(wrapper.vm.field).toBeDefined();
+      expect(mockIsAllowed).not.toHaveBeenCalled();
     });
   });
 });

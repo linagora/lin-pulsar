@@ -39,11 +39,14 @@ vi.mock('../../../../src/composables/useApiEndpointContext', () => ({
   useApiEndpointContext: () => mockApiEndpointContext,
 }));
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue, setNestedValue } = await vi.importActual(
     '@linagora/lin-pulsar-core'
   );
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
     setNestedValue,
     useUiDesign: () => ({
@@ -613,6 +616,48 @@ describe('Test component: EntityAttributeListField', () => {
       expect(wrapper.vm.localValue).toBe('entity-role');
       expect(wrapper.emitted('update:entity')).toBeFalsy();
     });
+
+    it('should not write the default value while the field is hidden by its ACL rule', () => {
+      mountingOptions.props.definition.inputSettings = {
+        defaultValue: 'default-role',
+        values: ['default-role', 'value1'],
+      };
+      mountingOptions.props.acl = ['refused'];
+      wrapper = shallowMount(EntityAttributeListField, mountingOptions);
+
+      expect(wrapper.vm.localValue).toEqual('default-role');
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
+
+    it('should write the default value once the hidden field is displayed', async () => {
+      mountingOptions.props.definition.inputSettings = {
+        defaultValue: 'default-role',
+        values: ['default-role', 'value1'],
+      };
+      mountingOptions.props.acl = ['refused'];
+      wrapper = shallowMount(EntityAttributeListField, mountingOptions);
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.emitted('update:entity')).toEqual([
+        [{ name: 'entity-name', role: 'default-role' }],
+      ]);
+    });
+
+    it('should not write the default value when the field is displayed with a value', async () => {
+      mountingOptions.props.definition.inputSettings = {
+        defaultValue: 'default-role',
+        values: ['default-role', 'value1'],
+      };
+      mountingOptions.props.acl = ['refused'];
+      mountingOptions.props.entity.role = 'value1';
+      wrapper = shallowMount(EntityAttributeListField, mountingOptions);
+
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
   });
 
   describe('Test nested attributes', () => {
@@ -678,6 +723,46 @@ describe('Test component: EntityAttributeListField', () => {
       expect(wrapper.vm.options).toEqual([
         { value: 'admin', filterContext: { 'extraParameters.login': 'jdoe' } },
       ]);
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      wrapper = shallowMount(EntityAttributeListField, mountingOptions);
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      wrapper = shallowMount(EntityAttributeListField, mountingOptions);
+
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      wrapper = shallowMount(EntityAttributeListField, mountingOptions);
+
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
+    });
+
+    it('should be hidden when the ACL rule of its attribute is refused', async () => {
+      wrapper = shallowMount(EntityAttributeListField, mountingOptions);
+
+      await wrapper.setProps({
+        definition: { ...wrapper.props('definition'), acl: ['refused'] },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

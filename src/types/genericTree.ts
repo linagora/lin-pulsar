@@ -29,12 +29,12 @@ import type {
   TreeNode,
   TreeNodeType,
 } from '@linagora/lin-pulsar-core';
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props for the Tree component.
  */
-export interface TreeProps<T> extends CommonComponentProps {
+export interface TreeProps<T> extends CommonComponentProps, DisplayAclProps {
   /**
    * Hierarchical node data to render in the tree.
    */

@@ -26,7 +26,10 @@
 
 <template>
   <!-- v8 ignore start -->
-  <div class="lin-pulsar-smart-filter">
+  <div
+    v-if="isAllowedByAcl"
+    class="lin-pulsar-smart-filter"
+  >
     <q-field
       :stack-label="(filters?.length || 0) > 0"
       v-bind="uiProps.field"
@@ -178,6 +181,7 @@ import ListSearchFilterPanel from './ListSearchFilterPanel.vue';
 import NumberSearchFilterPanel from './NumberSearchFilterPanel.vue';
 import TextSearchFilterPanel from './TextSearchFilterPanel.vue';
 import TreeSearchFilterPanel from './TreeSearchFilterPanel.vue';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const PANEL_COMPONENTS: Record<LinPulsarFilterType, Component> = {
   text: TextSearchFilterPanel,
@@ -188,6 +192,12 @@ const PANEL_COMPONENTS: Record<LinPulsarFilterType, Component> = {
 };
 
 const props = defineProps<LinPulsarSmartFilterProps>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 const emit = defineEmits<LinPulsarSmartFilterOutputs>();
 
 const localUiNamespace = `${props.uiNamespace}.lin-pulsar-smart-filter`;

@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-btn
+    v-if="isAllowedByAcl"
     v-bind="uiProps.button"
     :label="t('title')"
     :disable="isDisabled"
@@ -53,11 +54,18 @@ import type {
   ConfirmDialogButtonProps,
 } from '../../types/confirmDialogButton';
 import { DialogKey } from '../../types/dialog';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = withDefaults(defineProps<ConfirmDialogButtonProps>(), {
   body: () => ({}),
   disable: false,
 });
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const emit = defineEmits<ConfirmDialogButtonOutputs>();
 

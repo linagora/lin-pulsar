@@ -28,12 +28,13 @@ import type {
   LinPulsarFilter,
   LinPulsarFilterSet,
 } from '@linagora/lin-pulsar-core';
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props for the LinPulsarSmartFilter component.
  */
-export interface LinPulsarSmartFilterProps extends CommonComponentProps {
+export interface LinPulsarSmartFilterProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Represents the active filter state.
    */

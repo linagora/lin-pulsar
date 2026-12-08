@@ -28,12 +28,19 @@ import { shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LifecycleButtonsCard from '../../../../src/components/card/LifecycleButtonsCard.vue';
 
-let mockZones = {};
+/** Zones holding an entry allowed for the current user. */
+let mockAllowedZones = [];
+const mockHasAllowedZoneEntries = vi.fn((zone) =>
+  mockAllowedZones.includes(zone)
+);
+
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
 
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   LinPulsarZoneRenderer: { template: '<div />' },
   useLinPulsarZoneStore: () => ({
-    hasZoneEntries: (zone) => (mockZones[zone]?.length ?? 0) > 0,
+    hasAllowedZoneEntries: mockHasAllowedZoneEntries,
   }),
 }));
 
@@ -65,7 +72,7 @@ describe('Test component: LifecycleButtonsCard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockZones = {};
+    mockAllowedZones = [];
   });
 
   describe('Test computed: namespaces', () => {
@@ -148,20 +155,70 @@ describe('Test component: LifecycleButtonsCard', () => {
       expect(mountCard().vm.isDisplayed).toEqual(true);
     });
 
-    it('should not be displayed without button nor zone entry', () => {
+    it('should not be displayed without button nor allowed zone entry', () => {
       expect(mountCard({ items: {} }).vm.isDisplayed).toEqual(false);
     });
 
-    it('should be displayed without button when the prepend zone has entries', () => {
-      mockZones['test-namespace.lifecycle-buttons-card.prepend'] = [{}];
+    it('should be displayed without button when the prepend zone has an allowed entry', () => {
+      mockAllowedZones = ['test-namespace.lifecycle-buttons-card.prepend'];
 
       expect(mountCard({ items: {} }).vm.isDisplayed).toEqual(true);
     });
 
-    it('should be displayed without button when the append zone has entries', () => {
-      mockZones['test-namespace.lifecycle-buttons-card.append'] = [{}];
+    it('should be displayed without button when the append zone has an allowed entry', () => {
+      mockAllowedZones = ['test-namespace.lifecycle-buttons-card.append'];
 
       expect(mountCard({ items: {} }).vm.isDisplayed).toEqual(true);
+    });
+
+    it('should not be displayed when its ACL rule is refused, even with a button and an allowed zone entry', () => {
+      mockAllowedZones = ['test-namespace.lifecycle-buttons-card.prepend'];
+
+      expect(mountCard({ acl: ['refused'] }).vm.isDisplayed).toBe(false);
+    });
+
+    it('should check the zone entries with the entity of the card', () => {
+      const wrapper = mountCard({ items: {}, entity: { id: '1' } });
+
+      expect(wrapper.vm.isDisplayed).toBe(false);
+      expect(mockHasAllowedZoneEntries).toHaveBeenCalledWith(
+        'test-namespace.lifecycle-buttons-card.prepend',
+        { id: '1' }
+      );
+      expect(mockHasAllowedZoneEntries).toHaveBeenCalledWith(
+        'test-namespace.lifecycle-buttons-card.append',
+        { id: '1' }
+      );
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      const wrapper = mountCard();
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      const wrapper = mountCard();
+
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      const wrapper = mountCard();
+
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

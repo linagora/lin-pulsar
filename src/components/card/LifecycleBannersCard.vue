@@ -27,7 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-card
-    v-if="displayedBanners.length > 0"
+    v-if="isDisplayed"
     v-bind="uiProps.card"
     class="lifecycle-banners-card"
     data-cy="lifecycle-banners-card"
@@ -81,8 +81,15 @@ import type {
   LifecycleBannersCardOutputs,
   LifecycleBannersCardProps,
 } from '../../types/lifecycleBannersCard';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = defineProps<LifecycleBannersCardProps>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const emit = defineEmits<LifecycleBannersCardOutputs>();
 
@@ -120,5 +127,10 @@ const displayedBanners = computed(() =>
       },
     };
   })
+);
+
+/** Whether the card is displayed: its ACL rule is allowed and it has a banner to display. */
+const isDisplayed = computed(
+  () => isAllowedByAcl.value && displayedBanners.value.length > 0
 );
 </script>

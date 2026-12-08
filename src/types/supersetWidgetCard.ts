@@ -24,12 +24,13 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props for the Superset dashboard widget component.
  */
-export interface SupersetWidgetCardProps extends CommonComponentProps {
+export interface SupersetWidgetCardProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Entity owning the managed collection, provided to the Nunjucks context when rendering the
    * rls-id. Typically injected by the zone hosting the component.

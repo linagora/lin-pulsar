@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-btn
+    v-if="isAllowedByAcl"
     v-bind="uiProps.button"
     :label="t('title')"
     :disable="disable"
@@ -53,6 +54,7 @@ import type {
   FormDialogButtonOutputs,
   FormDialogButtonProps,
 } from '../../types/formDialogButton';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = withDefaults(defineProps<FormDialogButtonProps>(), {
   method: 'POST',
@@ -61,6 +63,12 @@ const props = withDefaults(defineProps<FormDialogButtonProps>(), {
   multipart: false,
   disable: false,
 });
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const emit = defineEmits<FormDialogButtonOutputs>();
 

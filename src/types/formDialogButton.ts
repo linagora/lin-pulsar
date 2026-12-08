@@ -25,7 +25,7 @@
  */
 
 import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core';
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props definition for the FormDialogButton component.
@@ -33,7 +33,8 @@ import type { CommonComponentProps } from './common';
  * This interface describes the configuration of an action button opening the shared form dialog,
  * collecting user input and sending it through a configurable HTTP request.
  */
-export interface FormDialogButtonProps extends CommonComponentProps {
+export interface FormDialogButtonProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Identifier of the instance used for contextual data (e.g. API validation rules)
    * by the form dialog fields.

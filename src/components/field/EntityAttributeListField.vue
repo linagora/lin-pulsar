@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-select
+    v-if="isAllowedByAcl"
     v-model="localValue"
     :data-cy="`field_${definition.name}`"
     class="entity-attribute-list-field"
@@ -64,6 +65,7 @@ import type {
   FieldListSettings,
   FieldListValue,
 } from '../../types/field';
+import { useFieldDisplayAcl } from '../../composables/useFieldDisplayAcl';
 
 const props = withDefaults(
   defineProps<AttributeFieldProps<FieldListSettings>>(),
@@ -71,6 +73,12 @@ const props = withDefaults(
     ignoreRules: false,
   }
 );
+
+/**
+ * Whether the field is displayed, according to its ACL rule and to the ACL rule of its attribute, evaluated with the
+ * entity of the form.
+ */
+const isAllowedByAcl = useFieldDisplayAcl(props);
 const emits = defineEmits<EntityAttributeFieldOutputs>();
 const localI18nScope = `${props.i18nScope}.fields.${props.definition.name}`;
 
@@ -163,7 +171,7 @@ watch(options, (newOptions) => {
 
 /**
  * Emits an 'update:entity' event with the updated entity object.
- * Called on user selection and when the current value becomes invalid after filtering.
+ * Called on user selection, when the current value becomes invalid after filtering, and to write the default value.
  */
 function updateValue() {
   emits(
@@ -172,12 +180,21 @@ function updateValue() {
   );
 }
 
-onMounted(() => {
+/**
+ * Writes the default value into the entity when the field is displayed and its attribute holds no value. A field hidden
+ * by its ACL rules never writes it, so that the form does not send a value that the user has not seen: the field writes
+ * it once displayed, on its mount or when its ACL rules become allowed.
+ */
+function writeDefaultIfDisplayed() {
   if (
+    isAllowedByAcl.value &&
     localValue.value != null &&
     getNestedValue(props.entity, props.definition.name) == null
   ) {
     updateValue();
   }
-});
+}
+
+onMounted(writeDefaultIfDisplayed);
+watch(isAllowedByAcl, writeDefaultIfDisplayed);
 </script>

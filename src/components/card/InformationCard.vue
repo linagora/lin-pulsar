@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-card
+    v-if="isAllowedByAcl"
     class="information-card"
     v-bind="uiProps.card"
   >
@@ -81,6 +82,7 @@
             :entity="entity"
             :to="to ?? ''"
             :route-dependencies="routeDependencies"
+            :acl="linkAcl"
           >
             {{ displayValue }}
           </entity-link>
@@ -106,12 +108,19 @@ import 'vue-json-pretty/lib/styles.css';
 import type { InformationCardProps } from '../../types/InformationCard';
 import BlurLoader from '../loader/BlurLoader.vue';
 import EntityLink from '../link/EntityLink.vue';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = withDefaults(defineProps<InformationCardProps>(), {
   label: '',
   isLoading: false,
   type: 'text',
 });
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 /**
  * Whether the value is considered empty and rendered as a dash.

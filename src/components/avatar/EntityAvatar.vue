@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-avatar
+    v-if="isAllowedByAcl"
     v-bind="uiProps.avatar"
     class="entity-avatar"
     data-cy="entity-avatar"
@@ -58,8 +59,15 @@ import { useScopedI18n, useUiDesign } from '@linagora/lin-pulsar-core';
 import { computed } from 'vue';
 import { useDiceBearAvatar } from '../../composables/useDiceBearAvatar';
 import type { EntityAvatarProps } from '../../types/entityAvatar';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = defineProps<EntityAvatarProps>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const localUiNamespace = computed(() => {
   const prefix = props.uiNamespace || props.instanceId;

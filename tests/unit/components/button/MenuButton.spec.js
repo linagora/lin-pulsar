@@ -30,7 +30,10 @@ import MenuButton from '../../../../src/components/button/MenuButton.vue';
 
 const mockUi = vi.fn((namespace, component) => ({ namespace, component }));
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   LinPulsarZoneRenderer: { template: '<div />' },
   useScopedI18n: () => ({ translateOrDefault: vi.fn() }),
   useUiDesign: () => ({ ui: mockUi }),
@@ -119,6 +122,30 @@ describe('Test component: MenuButton', () => {
         list: { namespace: 'test-namespace.menu-button', component: 'q-list' },
         item: { namespace: 'test-namespace.menu-button', component: 'q-item' },
       });
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

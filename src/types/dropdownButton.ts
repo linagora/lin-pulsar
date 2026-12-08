@@ -32,12 +32,13 @@ import type {
   LinPulsarQItemSectionProps,
   MenuItem,
 } from '@linagora/lin-pulsar-core';
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Defines the shape of the props for a dropdown button component.
  */
-export interface DropdownButtonProps extends CommonComponentProps {
+export interface DropdownButtonProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * An array of menu items to be displayed in the dropdown.
    */

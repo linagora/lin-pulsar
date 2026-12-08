@@ -26,7 +26,10 @@
 
 <template>
   <!-- v8 ignore start -->
-  <q-badge v-bind="uiProps">
+  <q-badge
+    v-if="isAllowedByAcl"
+    v-bind="uiProps"
+  >
     {{ t(`StatusBadge.${statusValue}`) }}
   </q-badge>
   <!-- v8 ignore stop -->
@@ -38,8 +41,15 @@ import { getNestedValue, useUiDesign } from '@linagora/lin-pulsar-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { type StatusBadgeProps } from '../../types/statusBadge';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = defineProps<StatusBadgeProps>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const { t } = useI18n();
 const { ui } = useUiDesign();

@@ -25,7 +25,7 @@
  */
 
 import type { DropdownClickPayload, MenuItem } from '@linagora/lin-pulsar-core';
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Types of the lifecycle buttons, in display order.
@@ -44,7 +44,8 @@ export type LifecycleButtonType = (typeof LIFECYCLE_BUTTON_TYPES)[number];
 /**
  * Props for the LifecycleButtonsCard component.
  */
-export interface LifecycleButtonsCardProps extends CommonComponentProps {
+export interface LifecycleButtonsCardProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * I18n scope for localizing the component.
    */

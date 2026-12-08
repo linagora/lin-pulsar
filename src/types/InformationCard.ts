@@ -24,7 +24,8 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { AclRule } from '@linagora/lin-pulsar-core';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Rendering type of an InformationCard value.
@@ -42,7 +43,8 @@ export type InformationCardType = 'text' | 'json' | 'jinja' | 'link';
  * a labeled piece of information, optionally enhanced with
  * an icon and a loading state.
  */
-export interface InformationCardProps extends CommonComponentProps {
+export interface InformationCardProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Text label describing the displayed information.
    * @default '',
@@ -84,6 +86,13 @@ export interface InformationCardProps extends CommonComponentProps {
    * preventing a navigation to a wrongly rendered destination.
    */
   routeDependencies?: string[];
+
+  /**
+   * With `type: 'link'`, optional ACL rule of the link, evaluated with `entity` and forwarded to the EntityLink: when it
+   * is refused, the value is displayed as text instead of a link. It does not apply to the display of the card, set by
+   * `acl`.
+   */
+  linkAcl?: AclRule;
 
   /**
    * Indicates whether the component is in a loading state.

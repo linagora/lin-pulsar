@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-card
+    v-if="isAllowedByAcl"
     v-bind="uiProps.card"
     class="q-mt-md buttons-card"
     data-cy="buttons-card"
@@ -103,6 +104,7 @@ import type {
   ButtonsCardOutputs,
   ButtonsCardProps,
 } from '../../types/buttonsCard';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = withDefaults(defineProps<ButtonsCardProps>(), {
   isLoading: false,
@@ -111,6 +113,12 @@ const props = withDefaults(defineProps<ButtonsCardProps>(), {
   confirmBtnType: 'button',
   isDisabled: false,
 });
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const emit = defineEmits<ButtonsCardOutputs>();
 

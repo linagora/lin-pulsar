@@ -24,7 +24,7 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 import type { FieldFormatter } from './ModuleGenericDetailsPageOptions';
 
 /**
@@ -33,7 +33,8 @@ import type { FieldFormatter } from './ModuleGenericDetailsPageOptions';
  * This interface describes the configuration used to render
  * a list of entity attributes in a structured and ordered manner.
  */
-export interface EntityDetailsCardProps extends CommonComponentProps {
+export interface EntityDetailsCardProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Entity object containing the attributes to display.
    * Keys represent attribute names, values represent attribute values.

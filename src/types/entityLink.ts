@@ -24,6 +24,7 @@
  * LinOpenFactory software.
  */
 
+import type { AclRule } from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps } from './common';
 
 /**
@@ -55,6 +56,12 @@ export interface EntityLinkProps extends Omit<
    * `"/accounts/{{ entity.id }}"`.
    */
   to: string;
+
+  /**
+   * Optional ACL rule of the link, evaluated with `entity`: when it is refused, the label is rendered as plain text
+   * instead of a link. No rule allows the link.
+   */
+  acl?: AclRule;
 
   /**
    * Paths of the values the `to` template needs, in the template's own context (e.g.

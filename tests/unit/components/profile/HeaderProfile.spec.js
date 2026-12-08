@@ -45,7 +45,10 @@ const mockUiStore = reactive({
   i18n: { locale: 'fr-FR', languages: ['fr-FR', 'en-US'] },
 });
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   useLinPulsarUserStore: () => mockUserStore,
   useLinPulsarUiStore: () => mockUiStore,
   useUiDesign: () => ({ ui: mockUi }),
@@ -224,6 +227,37 @@ describe('Test component: HeaderProfile', () => {
       await wrapper.vm.$nextTick();
 
       expect(hide).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should evaluate its ACL rule with an empty entity when it has none', async () => {
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {});
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

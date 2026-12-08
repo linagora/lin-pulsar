@@ -83,14 +83,21 @@ import type {
 import { LIFECYCLE_BUTTON_TYPES } from '../../types/lifecycleButtonsCard';
 import DropdownButton from '../button/DropdownButton.vue';
 import ButtonsCard from './ButtonsCard.vue';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = withDefaults(defineProps<LifecycleButtonsCardProps>(), {
   entity: () => ({}),
 });
 
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
+
 const emit = defineEmits<LifecycleButtonsCardOutputs>();
 
-const { hasZoneEntries } = useLinPulsarZoneStore();
+const linPulsarZoneStore = useLinPulsarZoneStore();
 
 const localUiNamespace = computed(
   () => `${props.uiNamespace}.lifecycle-buttons-card`
@@ -119,12 +126,20 @@ const displayedButtons = computed(() =>
 );
 
 /**
- * The card is hidden when it has neither a button to display nor a component registered in its zones.
+ * Whether the card is displayed: its ACL rule is allowed, and it has a button to display or a component displayed in
+ * its zones, a component refused by the ACL rule of its zone entry not being displayed.
  */
 const isDisplayed = computed(
   () =>
-    displayedButtons.value.length > 0 ||
-    hasZoneEntries(zoneNames.value.prepend) ||
-    hasZoneEntries(zoneNames.value.append)
+    isAllowedByAcl.value &&
+    (displayedButtons.value.length > 0 ||
+      linPulsarZoneStore.hasAllowedZoneEntries(
+        zoneNames.value.prepend,
+        props.entity
+      ) ||
+      linPulsarZoneStore.hasAllowedZoneEntries(
+        zoneNames.value.append,
+        props.entity
+      ))
 );
 </script>

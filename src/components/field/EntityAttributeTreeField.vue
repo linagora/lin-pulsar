@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-field
+    v-if="isAllowedByAcl"
     :model-value="localValue"
     :data-cy="`field_${definition.name}`"
     class="entity-attribute-tree-field"
@@ -92,6 +93,7 @@ import type {
   FieldTreeSettings,
 } from '../../types/field';
 import GenericTree from '../tree/GenericTree.vue';
+import { useFieldDisplayAcl } from '../../composables/useFieldDisplayAcl';
 
 const props = withDefaults(
   defineProps<AttributeFieldProps<FieldTreeSettings>>(),
@@ -99,6 +101,12 @@ const props = withDefaults(
     ignoreRules: false,
   }
 );
+
+/**
+ * Whether the field is displayed, according to its ACL rule and to the ACL rule of its attribute, evaluated with the
+ * entity of the form.
+ */
+const isAllowedByAcl = useFieldDisplayAcl(props);
 const emits = defineEmits<EntityAttributeFieldOutputs>();
 const localI18nScope = `${props.i18nScope}.fields.${props.definition.name}`;
 const localUiNamespace = `${props.uiNamespace}.${props.definition.name}`;
@@ -110,8 +118,14 @@ const nodes = ref<TreeNode<Record<string, unknown>>[]>([]);
 const isLoading = ref(false);
 /** The failure of the last load, cleared by the next one. */
 const error = ref<string | null>(null);
-/** The last route a load was opened on, so entity edits do not reload an unchanged route. */
+/**
+ * The route the selection belongs to: the last route rendered with its dependencies, followed even while the field is
+ * hidden by its ACL, so entity edits do not reload an unchanged route. `null` before the first route and after a failed
+ * load.
+ */
 let requestedRoute: string | null = null;
+/** The route whose nodes are loaded or loading, `null` before the first load and after a failed one. */
+let loadedRoute: string | null = null;
 let abortController: AbortController | undefined;
 /** The parent key of every loaded node, walked to expand the path to the selected node. */
 let parentByKey = new Map<string, string | null>();
@@ -199,23 +213,48 @@ watch(
   }
 );
 
-watch(
-  [areDependenciesSatisfied, renderedRoute],
-  async ([areSatisfied, nextRoute]) => {
-    if (!areSatisfied || !nextRoute || requestedRoute === nextRoute) {
-      return;
-    }
+/**
+ * Follows the rendered route once its dependencies are satisfied. The selection belongs to the route: it is dropped
+ * when the route changes, even while the field is hidden by its ACL, so that the entity never holds a node of another
+ * tree, unless the load of the previous route failed (see `loadNodes`). The nodes of the route are then loaded when the
+ * field is displayed (`loadNodesIfDisplayed`).
+ */
+function followRoute() {
+  const nextRoute = renderedRoute.value;
+  if (!areDependenciesSatisfied.value || !nextRoute) {
+    return;
+  }
 
-    // The selection belongs to the previous route: a node of a tree that no longer applies.
+  if (requestedRoute !== nextRoute) {
     if (requestedRoute !== null) {
       clearSelection();
     }
-
     requestedRoute = nextRoute;
-    await loadNodes(nextRoute);
-  },
-  { immediate: true }
-);
+  }
+  loadNodesIfDisplayed();
+}
+
+watch([areDependenciesSatisfied, renderedRoute], followRoute, {
+  immediate: true,
+});
+
+// A field hidden by its ACL loads nothing: its nodes are loaded once it is displayed, the failed
+// route included.
+watch(isAllowedByAcl, followRoute);
+
+/**
+ * Loads the nodes of the route of the selection when the field is displayed, unless they are loaded or loading
+ * already.
+ */
+function loadNodesIfDisplayed() {
+  if (
+    isAllowedByAcl.value &&
+    requestedRoute !== null &&
+    loadedRoute !== requestedRoute
+  ) {
+    loadNodes(requestedRoute);
+  }
+}
 
 onBeforeUnmount(() => abortController?.abort());
 
@@ -228,6 +267,7 @@ async function loadNodes(route: string): Promise<void> {
   abortController?.abort();
   const controller = new AbortController();
   abortController = controller;
+  loadedRoute = route;
   isLoading.value = true;
   error.value = null;
 
@@ -252,8 +292,12 @@ async function loadNodes(route: string): Promise<void> {
       return;
     }
 
-    // The failed route is forgotten, so the next trigger of the route watcher retries it.
+    // The failed route is forgotten, so the next trigger of the route watcher retries it. The
+    // selection is kept on the next route change, since no tree of the failed route was shown:
+    // an edition page renders the route with its empty entity before loading it, and that route
+    // usually fails; dropping the selection then would drop the value of the loaded entity.
     requestedRoute = null;
+    loadedRoute = null;
     nodes.value = [];
     error.value = t('validation.tree.fetchError');
   } finally {
@@ -263,7 +307,10 @@ async function loadNodes(route: string): Promise<void> {
   }
 }
 
-/** Retries the failed load of the current route, which a static route cannot retrigger itself. */
+/**
+ * Retries the failed load of the current route, which a static route cannot retrigger itself. The selection belongs to
+ * the retried route again, so that a later route change drops it.
+ */
 function retry() {
   requestedRoute = renderedRoute.value;
   loadNodes(renderedRoute.value);

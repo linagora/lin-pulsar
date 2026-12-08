@@ -43,7 +43,10 @@ const toQTreeNodesMock = (nodes) =>
     children: toQTreeNodesMock(node.nodes),
   }));
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   useUiDesign: () => ({ ui: uiMock }),
   useScopedI18n: () => ({ t: mockT }),
   useTree: () => ({ toQTreeNodes: toQTreeNodesMock }),
@@ -659,17 +662,19 @@ describe('Test component: GenericTree', () => {
     });
   });
 
-  describe('Test prop: selectedIcon (highlight)', () => {
+  describe('Test computed: containerClass', () => {
     it('should mark the container as selectable when the icon is enabled', () => {
       wrapper = mountComponent({ selectedIcon: true });
 
-      expect(wrapper.classes()).toContain('generic-tree-container--selectable');
+      expect(wrapper.vm.containerClass).toEqual({
+        'generic-tree-container--selectable': true,
+      });
     });
 
     it('should leave the container unmarked by default', () => {
-      expect(wrapper.classes()).not.toContain(
-        'generic-tree-container--selectable'
-      );
+      expect(wrapper.vm.containerClass).toEqual({
+        'generic-tree-container--selectable': false,
+      });
     });
   });
 
@@ -719,6 +724,37 @@ describe('Test component: GenericTree', () => {
 
       expect(wrapper.vm.quasarNodes[0].selectable).toBe(true);
       expect(wrapper.vm.quasarNodes[0].children[0].selectable).toBe(false);
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should evaluate its ACL rule with an empty entity when it has none', async () => {
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {});
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

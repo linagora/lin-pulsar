@@ -54,11 +54,14 @@ const {
   };
 });
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue, isObject } = await vi.importActual(
     '@linagora/lin-pulsar-core'
   );
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
     getUiDesign: mockGetUiDesign,
     isObject,
@@ -391,6 +394,30 @@ describe('Test component: EntityChip', () => {
       expect(wrapper.vm.label).toBe('label');
       expect(mockT).toHaveBeenLastCalledWith('label', { name: 'Item A' });
       expect(mockTranslateOrDefault).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

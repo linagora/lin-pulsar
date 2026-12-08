@@ -25,7 +25,10 @@
  */
 
 import type { ModulePageOptions } from './ModulePageOptions';
-import type { FormatterConfiguration } from '@linagora/lin-pulsar-core';
+import type {
+  AclRule,
+  FormatterConfiguration,
+} from '@linagora/lin-pulsar-core';
 import type { InformationCardType } from './InformationCard';
 
 /**
@@ -57,6 +60,12 @@ export interface FieldFormatter extends FormatterConfiguration {
    * InformationCard: while any is empty the value is displayed as text instead of a link.
    */
   routeDependencies?: string[];
+
+  /**
+   * ACL rule of the link with `type: 'link'`, evaluated with the entity and forwarded to the InformationCard: when it is
+   * refused, the value is displayed as text instead of a link.
+   */
+  linkAcl?: AclRule;
 }
 
 /**

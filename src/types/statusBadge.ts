@@ -24,10 +24,11 @@
  * LinOpenFactory software.
  */
 
+import type { DisplayAclProps } from './common';
 /**
  * Props for the StatusBadge component.
  */
-export interface StatusBadgeProps {
+export interface StatusBadgeProps extends DisplayAclProps {
   /**
    * The entity to be represented by the badge.
    */

@@ -24,12 +24,13 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props for the NavigationMenu component.
  */
-export interface ButtonsCardProps extends CommonComponentProps {
+export interface ButtonsCardProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Indicates whether the confirm action is in progress.
    * @default false

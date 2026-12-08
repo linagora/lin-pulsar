@@ -31,9 +31,12 @@ import InformationCard from '../../../../src/components/card/InformationCard.vue
 
 const mockFormatValue = vi.fn((value) => value);
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue } = await vi.importActual('@linagora/lin-pulsar-core');
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
     useUiDesign: () => ({ ui: vi.fn() }),
     useScopedI18n: () => ({ t: vi.fn(), te: vi.fn(() => true) }),
@@ -274,6 +277,30 @@ describe('Test component: EntityDetailsCard', () => {
       });
       expect(nameCard.props('to')).toBeUndefined();
       expect(nameCard.props('routeDependencies')).toBeUndefined();
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

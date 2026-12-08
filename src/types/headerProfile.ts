@@ -24,12 +24,13 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props for the HeaderProfile component.
  */
-export interface HeaderProfileProps extends CommonComponentProps {
+export interface HeaderProfileProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Route the user is sent to once the logout is confirmed.
    * @default '/logout'

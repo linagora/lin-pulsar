@@ -28,6 +28,8 @@ import { shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LinPulsarSmartFilter from '../../../../src/components/smart-filter/LinPulsarSmartFilter.vue';
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', () => {
   let idCounter = 0;
   class LinPulsarFilter {
@@ -42,6 +44,7 @@ vi.mock('@linagora/lin-pulsar-core', () => {
     }
   }
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     LinPulsarFilter,
     useUiDesign: () => ({ ui: vi.fn(() => ({})) }),
     useScopedI18n: () => ({
@@ -473,6 +476,37 @@ describe('Test component: LinPulsarSmartFilter', () => {
 
       const emitted = wrapper.emitted('update:filters')[0][0];
       expect(emitted).toHaveLength(0);
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should evaluate its ACL rule with an empty entity when it has none', async () => {
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {});
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

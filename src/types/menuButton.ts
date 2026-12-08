@@ -24,12 +24,12 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props of the `MenuButton` component.
  */
-export interface MenuButtonProps extends CommonComponentProps {
+export interface MenuButtonProps extends CommonComponentProps, DisplayAclProps {
   /**
    * Module instance identifier, forwarded to the item zones and used as i18n scope fallback.
    */

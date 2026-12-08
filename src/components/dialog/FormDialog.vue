@@ -63,6 +63,7 @@
       >
         <q-card-section
           v-for="field in formFields"
+          v-show="allowedFormFields.includes(field)"
           :key="field.name"
           v-bind="uiProps.fieldSection"
           class="form-dialog--form-section--field"
@@ -101,6 +102,7 @@ import type {
 } from '@linagora/lin-pulsar-core';
 import { useDialog, useUiDesign } from '@linagora/lin-pulsar-core';
 import { computed, ref } from 'vue';
+import { useAttributeAcl } from '../../composables/useAttributeAcl';
 import { useFormEntity } from '../../composables/useFormEntity';
 import type { FormDialogEvent } from '../../types/dialog';
 import { DialogKey } from '../../types/dialog';
@@ -117,6 +119,17 @@ const instanceId = ref<string>('');
 const formFields = ref<LinPulsarAttributeConfiguration[]>([]);
 const isLoading = ref(false);
 const { entity: formData } = useFormEntity(formFields);
+const { isAttributeAllowed } = useAttributeAcl(formData);
+
+/**
+ * Fields displayed in the form: those whose attribute ACL rule is allowed for the form data. The section of a refused
+ * field is hidden, so that it leaves no empty section, but not removed: its field component stays instantiated, so that
+ * it keeps the value of its attribute consistent, such as the selection of a dynamic list dropped when its route
+ * changes.
+ */
+const allowedFormFields = computed(() =>
+  formFields.value.filter(isAttributeAllowed)
+);
 let onSubmit: (formData: Record<string, unknown>) => Promise<void>;
 let afterClose: () => void;
 

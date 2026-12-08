@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-field
+    v-show="isAllowedByAcl"
     :model-value="selectedValues"
     :data-cy="`field_${definition.name}`"
     class="entity-attribute-grouped-dynamic-list-field"
@@ -77,6 +78,7 @@
               :entity="row.entity"
               :template-entity="row.templateEntity"
               :context="row.context"
+              :hidden="!isAllowedByAcl"
               ignore-rules
               @update:entity="(updated) => updateRow(row, updated)"
             />
@@ -128,6 +130,7 @@ import type {
   FieldGroupedDynamicListSettings,
 } from '../../types/field';
 import EntityAttributeDynamicListField from './EntityAttributeDynamicListField.vue';
+import { useFieldDisplayAcl } from '../../composables/useFieldDisplayAcl';
 
 /** One item of the collection, as displayed in a row with its own dynamic list. */
 interface GroupedRow {
@@ -168,6 +171,13 @@ const props = withDefaults(
     ignoreRules: false,
   }
 );
+
+/**
+ * Whether the field is displayed, according to its ACL rule and to the ACL rule of its attribute, evaluated with the
+ * entity of the form. A refused field is hidden, not removed: the lists of its items stay instantiated, hidden too, so
+ * that each one still drops its selection when its route changes, and loads nothing.
+ */
+const isAllowedByAcl = useFieldDisplayAcl(props);
 const emits = defineEmits<EntityAttributeFieldOutputs>();
 const localI18nScope = `${props.i18nScope}.fields.${props.definition.name}`;
 const localUiNamespace = `${props.uiNamespace}.${props.definition.name}`;
@@ -465,10 +475,15 @@ const apiEndpointContext = useApiEndpointContext();
 /**
  * The rules of the field, carried by its `q-field` whose model is the flat list of the selected
  * values: `required` checks that list, while the API validation receives the stored value, the one
- * the form sends.
+ * the form sends. A hidden field has none: its `q-field` stays mounted, and the form validates every
+ * mounted field, displayed or not.
  */
 const rules = computed<ValidationRule[]>(() => {
-  if (props.ignoreRules || settings.value.ignoreRules) {
+  if (
+    props.ignoreRules ||
+    settings.value.ignoreRules ||
+    !isAllowedByAcl.value
+  ) {
     return [];
   }
 

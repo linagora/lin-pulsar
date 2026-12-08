@@ -29,6 +29,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import FormDialog from '../../../../src/components/dialog/FormDialog.vue';
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
 const mockShowRef = ref(false);
 const mockDialogRef = ref(null);
 
@@ -43,6 +44,7 @@ vi.mock('@linagora/lin-pulsar-core', async () => {
   return {
     getNestedValue,
     setNestedValue,
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     useDialog: (_key) => {
       return { show: mockShowRef, dialogRef: mockDialogRef };
     },
@@ -71,6 +73,34 @@ describe('Test component: FormDialog', () => {
     });
 
     wrapper.vm.afterClose = vi.fn();
+  });
+
+  describe('Test computed: allowedFormFields', () => {
+    it('should render only the fields whose attribute ACL rule is allowed, evaluated with the form data', () => {
+      const formFields = [
+        { name: 'login', type: 'String' },
+        { name: 'role', type: 'String', acl: ['refused'] },
+        { name: 'manager', type: 'String', acl: ['allowed'] },
+      ];
+
+      wrapper.vm.onOpen({
+        title: '',
+        uiNamespace: 'test-namespace',
+        i18nScope: 'test-scope',
+        instanceId: 'test-id',
+        formFields,
+        initialFormData: { login: 'jdoe' },
+        onSubmit: vi.fn(),
+      });
+
+      expect(wrapper.vm.allowedFormFields).toEqual([
+        formFields[0],
+        formFields[2],
+      ]);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['refused'], {
+        login: 'jdoe',
+      });
+    });
   });
 
   describe('Test computed: localUiNamespace', () => {
