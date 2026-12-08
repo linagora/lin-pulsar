@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-btn
+    v-if="isAllowedByAcl"
     v-bind="uiProps.btn"
     icon="account_circle"
     :label="name"
@@ -134,11 +135,18 @@ import type { QMenu } from 'quasar';
 import { computed, ref, watch } from 'vue';
 import type { HeaderProfileProps } from '../../types/headerProfile';
 import LogoutMenuItem from './LogoutMenuItem.vue';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = withDefaults(defineProps<HeaderProfileProps>(), {
   logoutPath: '/logout',
   hideLogout: false,
 });
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const { ui } = useUiDesign();
 const { t } = useScopedI18n('application');

@@ -25,9 +25,11 @@
 -->
 
 <template>
+  <!-- v8 ignore start -->
   <div
+    v-if="isAllowedByAcl"
     class="generic-tree-container"
-    :class="{ 'generic-tree-container--selectable': props.selectedIcon }"
+    :class="containerClass"
   >
     <q-input
       v-if="props.searchEnabled"
@@ -136,6 +138,7 @@
       </template>
     </q-tree>
   </div>
+  <!-- v8 ignore stop -->
 </template>
 
 <script setup lang="ts">
@@ -157,8 +160,24 @@ import type {
   UiPropsAction,
   UiPropsTypes,
 } from '../../types/genericTree';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = defineProps<TreeProps<unknown>>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
+
+/**
+ * Classes of the tree container: `generic-tree-container--selectable` gives the selected node the hover feedback in the
+ * trees where the selection is a value (`selectedIcon`), such as the tree form field.
+ */
+const containerClass = computed(() => ({
+  'generic-tree-container--selectable': props.selectedIcon,
+}));
+
 const filter = ref<string>('');
 const tickedNodes = ref<string[]>([]);
 

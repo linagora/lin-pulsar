@@ -24,12 +24,13 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props of the `ConfirmDialogButton` component.
  */
-export interface ConfirmDialogButtonProps extends CommonComponentProps {
+export interface ConfirmDialogButtonProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Module instance identifier, used as i18n scope fallback.
    */

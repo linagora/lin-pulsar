@@ -25,48 +25,78 @@
 -->
 
 <template>
-  <div :class="['blur-box', widthClass, heightClass, primaryClass]" />
+  <!-- v8 ignore start -->
+  <div
+    v-if="isAllowedByAcl"
+    :class="['blur-box', widthClass, heightClass, primaryClass]"
+  />
+  <!-- v8 ignore stop -->
 </template>
 
 <script lang="ts" setup>
 import { computed } from 'vue';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
+import type { BlurLoaderProps, BlurLoaderSize } from '../../types/blurLoader';
 
-const props = defineProps({
-  width: {
-    type: String,
-    default: 'md',
-    validator: (val: string) => ['xs', 'sm', 'md', 'lg', 'xl'].includes(val),
-  },
-  height: {
-    type: String,
-    default: 'md',
-    validator: (val: string) => ['xs', 'sm', 'md', 'lg', 'xl'].includes(val),
-  },
-  primary: {
-    type: Boolean,
-    default: false,
-  },
+const props = withDefaults(defineProps<BlurLoaderProps>(), {
+  width: 'md',
+  height: 'md',
+  primary: false,
 });
 
-const widthClass = computed(() => {
-  return {
-    xs: 'blur-loader--width-xs',
-    sm: 'blur-loader--width-sm',
-    md: 'blur-loader--width-md',
-    lg: 'blur-loader--width-lg',
-    xl: 'blur-loader--width-xl',
-  }[props.width];
-});
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
-const heightClass = computed(() => {
-  return {
-    xs: 'blur-loader--height-xs',
-    sm: 'blur-loader--height-sm',
-    md: 'blur-loader--height-md',
-    lg: 'blur-loader--height-lg',
-    xl: 'blur-loader--height-xl',
-  }[props.height];
-});
+/** CSS class of each width preset. */
+const widthClasses: Record<BlurLoaderSize, string> = {
+  xs: 'blur-loader--width-xs',
+  sm: 'blur-loader--width-sm',
+  md: 'blur-loader--width-md',
+  lg: 'blur-loader--width-lg',
+  xl: 'blur-loader--width-xl',
+};
+
+/** CSS class of each height preset. */
+const heightClasses: Record<BlurLoaderSize, string> = {
+  xs: 'blur-loader--height-xs',
+  sm: 'blur-loader--height-sm',
+  md: 'blur-loader--height-md',
+  lg: 'blur-loader--height-lg',
+  xl: 'blur-loader--height-xl',
+};
+
+/**
+ * Returns the CSS class of a size preset. The props are not checked at runtime by their type, and the loader can be
+ * configured in JSON: an unknown preset gets no class and logs a warning, in every build.
+ * @param classes - The CSS class of each preset of the dimension.
+ * @param prop - The name of the prop holding the preset, for the warning.
+ * @param size - The preset given to the prop.
+ * @returns The CSS class of the preset, or `undefined` when the preset is unknown.
+ */
+function sizeClass(
+  classes: Record<BlurLoaderSize, string>,
+  prop: 'width' | 'height',
+  size: string
+): string | undefined {
+  if (!Object.hasOwn(classes, size)) {
+    console.warn(
+      `[LinPulsar] Invalid BlurLoader ${prop} "${size}", expected one of: ${Object.keys(classes).join(', ')}`
+    );
+    return undefined;
+  }
+  return classes[size as BlurLoaderSize];
+}
+
+const widthClass = computed(() =>
+  sizeClass(widthClasses, 'width', props.width)
+);
+
+const heightClass = computed(() =>
+  sizeClass(heightClasses, 'height', props.height)
+);
 
 const primaryClass = computed(() => {
   return props.primary ? 'blur-loader--primary' : '';

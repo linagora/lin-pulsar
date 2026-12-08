@@ -31,7 +31,10 @@ import LifecycleBannersCard from '../../../../src/components/card/LifecycleBanne
 const mockT = vi.fn((key) => `t:${key}`);
 const mockUi = vi.fn((namespace, component) => ({ namespace, component }));
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   useScopedI18n: () => ({ t: (...args) => mockT(...args) }),
   useUiDesign: () => ({ ui: mockUi }),
 }));
@@ -149,6 +152,24 @@ describe('Test component: LifecycleBannersCard', () => {
     });
   });
 
+  describe('Test computed: isDisplayed', () => {
+    it('should be displayed with a banner when its ACL rule is allowed', () => {
+      expect(mountCard().vm.isDisplayed).toBe(true);
+    });
+
+    it('should not be displayed without banner', () => {
+      expect(mountCard([]).vm.isDisplayed).toBe(false);
+    });
+
+    it('should not be displayed when its ACL rule is refused, even with a banner', async () => {
+      const wrapper = mountCard();
+
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isDisplayed).toBe(false);
+    });
+  });
+
   describe('Test constant: uiProps', () => {
     it('should design the card under the lifecycle banners card namespace', () => {
       const wrapper = mountCard();
@@ -157,6 +178,45 @@ describe('Test component: LifecycleBannersCard', () => {
         namespace: 'test-namespace.lifecycle-banners-card',
         component: 'q-card',
       });
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      const wrapper = mountCard();
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      const wrapper = mountCard();
+
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should evaluate its ACL rule with an empty entity when it has none', async () => {
+      const wrapper = mountCard();
+
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {});
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      const wrapper = mountCard();
+
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

@@ -25,7 +25,9 @@
 -->
 
 <template>
+  <!-- v8 ignore start -->
   <q-card
+    v-if="isAllowedByAcl"
     class="superset-widget-card"
     :data-cy="`superset-widget-card--${dashboardSlug}`"
     v-bind="uiProps.card"
@@ -54,10 +56,11 @@
       />
     </q-card-section>
   </q-card>
+  <!-- v8 ignore stop -->
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
+import { ref, onBeforeUnmount, computed, watch } from 'vue';
 import { embedDashboard } from '@superset-ui/embedded-sdk';
 import {
   getHttpClient,
@@ -69,14 +72,27 @@ import {
   useUiDesign,
 } from '@linagora/lin-pulsar-core';
 import type { SupersetWidgetCardProps } from '../../types/supersetWidgetCard';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = defineProps<SupersetWidgetCardProps>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const mountPoint = ref<HTMLElement | null>(null);
 const loading = ref(true);
 let dashboardId: string | undefined = props.dashboardId;
 
 let unmountFn: (() => void) | null = null;
+
+/**
+ * Generation of the current mount, incremented by every mount and unmount. A mount compares it after each of its
+ * requests: a different value means that the card was hidden or unmounted meanwhile, so the mount is abandoned.
+ */
+let mountGeneration = 0;
 
 const { Notify } = useNotify();
 const { render } = useNunjucks();
@@ -141,21 +157,33 @@ async function getDashboardId(): Promise<string> {
  * Superset guest token and the configured UI options.
  *
  * The widget displays a loading state while the dashboard is being initialized
- * and notifies the user if the embedding fails.
+ * and notifies the user if the embedding fails. When the card is hidden or unmounted
+ * before the end of the mount, the mount is abandoned: a dashboard embedded meanwhile is
+ * unmounted at once, and a failure is neither notified nor thrown.
+ * @param element - The mount point of the dashboard.
  * @returns A promise resolving when the dashboard mounting process is complete.
  */
-async function mountWidget() {
+async function mountWidget(element: HTMLElement) {
+  const generation = ++mountGeneration;
+  /**
+   * Whether this mount was abandoned: the card was hidden or unmounted since it started.
+   * @returns Whether a later mount or an unmount happened meanwhile.
+   */
+  const isAbandoned = () => generation !== mountGeneration;
   loading.value = true;
 
   try {
     if (!dashboardId) {
       dashboardId = await getDashboardId();
     }
+    if (isAbandoned()) {
+      return;
+    }
 
     const { unmount } = await embedDashboard({
       id: dashboardId,
       supersetDomain: props.supersetDomain,
-      mountPoint: mountPoint.value!,
+      mountPoint: element,
       fetchGuestToken,
       dashboardUiConfig: {
         hideTitle: true,
@@ -169,24 +197,54 @@ async function mountWidget() {
       },
     });
 
+    if (isAbandoned()) {
+      unmount();
+      return;
+    }
     unmountFn = unmount;
   } catch (error) {
+    if (isAbandoned()) {
+      return;
+    }
     Notify({
       type: 'negative',
       message: t('error'),
     });
     throw error;
   } finally {
-    loading.value = false;
+    if (!isAbandoned()) {
+      loading.value = false;
+    }
   }
 }
 
-onMounted(() => {
-  mountWidget();
-});
+/**
+ * Unmounts the embedded dashboard, if any, and abandons the mount in progress, if any.
+ */
+function unmountWidget() {
+  mountGeneration++;
+  unmountFn?.();
+  unmountFn = null;
+}
+
+/**
+ * Mounts the dashboard once its mount point is rendered, that is once the card is displayed, and unmounts it when the
+ * card is hidden by its ACL rule: a hidden card requests no guest token.
+ */
+watch(
+  mountPoint,
+  (element) => {
+    if (element) {
+      mountWidget(element);
+    } else {
+      unmountWidget();
+    }
+  },
+  { flush: 'post' }
+);
 
 onBeforeUnmount(() => {
-  unmountFn?.();
+  unmountWidget();
 });
 </script>
 

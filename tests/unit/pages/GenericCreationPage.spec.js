@@ -48,6 +48,8 @@ const mockRouterPush = vi.fn();
 const mockRenderString = vi.fn((template) => template);
 const mockSubscription = { unsubscribe: vi.fn() };
 const mockSubscribe = vi.fn(() => mockSubscription);
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+const mockHasAllowedZoneEntries = vi.fn(() => false);
 
 /**
  * Build the module options, fresh on every call so a test cannot leak state into the next one.
@@ -120,6 +122,10 @@ vi.mock('@linagora/lin-pulsar-core', async () => {
     uiEventSubject: {
       subscribe: (callback) => mockSubscribe(callback),
     },
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
+    useLinPulsarZoneStore: () => ({
+      hasAllowedZoneEntries: mockHasAllowedZoneEntries,
+    }),
   };
 });
 
@@ -161,6 +167,9 @@ describe('Test component: GenericCreationPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Restores the implementations of the ACL mocks, which a test can override.
+    mockIsAllowed.mockReset();
+    mockHasAllowedZoneEntries.mockReset();
     mockModuleOptions = createModuleOptions();
 
     wrapper = mountPage();
@@ -562,6 +571,113 @@ describe('Test component: GenericCreationPage', () => {
       wrapper.unmount();
 
       expect(mockSubscription.unsubscribe).toHaveBeenCalled();
+    });
+  });
+
+  describe('Test computed: displayedFormSections', () => {
+    /**
+     * Add a section whose fields are all refused by the ACL rule of their attribute, before the page is mounted.
+     */
+    function addRefusedSection() {
+      mockModuleOptions.formSections.push({
+        id: 'admin',
+        fields: [
+          { name: 'role', acl: ['refused'] },
+          { name: 'level', acl: ['refused'] },
+        ],
+      });
+    }
+
+    it('should render the sections in their configured order when their fields are allowed', () => {
+      mockModuleOptions.formSections.unshift({
+        id: 'contact',
+        fields: [{ name: 'email', acl: ['allowed'] }],
+      });
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'contact',
+        'identity',
+      ]);
+    });
+
+    it('should not render a section whose fields are all refused', () => {
+      addRefusedSection();
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+      ]);
+    });
+
+    it('should render a section holding at least one allowed field', () => {
+      mockModuleOptions.formSections.push({
+        id: 'admin',
+        fields: [{ name: 'role', acl: ['refused'] }, { name: 'level' }],
+      });
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+        'admin',
+      ]);
+    });
+
+    it('should render a section without fields', () => {
+      mockModuleOptions.formSections.push({ id: 'empty', fields: [] });
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+        'empty',
+      ]);
+    });
+
+    it.each(['prepend', 'append'])(
+      'should render a section whose fields are all refused when its %s zone has an allowed entry for the entity',
+      (location) => {
+        addRefusedSection();
+        mockHasAllowedZoneEntries.mockImplementation(
+          (zone) =>
+            zone === `test-instance-id.content.form-section-admin.${location}`
+        );
+
+        wrapper = mountPage();
+
+        expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+          'identity',
+          'admin',
+        ]);
+        expect(mockHasAllowedZoneEntries).toHaveBeenCalledWith(
+          `test-instance-id.content.form-section-admin.${location}`,
+          wrapper.vm.entity
+        );
+      }
+    );
+
+    it('should evaluate the attribute ACL rules again when the entity changes', async () => {
+      mockModuleOptions.formSections.push({
+        id: 'admin',
+        fields: [{ name: 'role', acl: ['refusedWithoutCode'] }],
+      });
+      mockIsAllowed.mockImplementation(
+        (acl, entity) => !acl?.includes('refusedWithoutCode') || !!entity.code
+      );
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+      ]);
+      wrapper.vm.entity = { code: 'APP' };
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+        'admin',
+      ]);
     });
   });
 });

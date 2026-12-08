@@ -28,11 +28,14 @@ import { shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdvancedSearchCard from '../../../../src/components/card/AdvancedSearchCard.vue';
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { fromDot, getNestedValue } = await vi.importActual(
     '@linagora/lin-pulsar-core'
   );
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     fromDot,
     getNestedValue,
     useScopedI18n: () => ({
@@ -229,6 +232,158 @@ describe('Test component: AdvancedSearchCard', () => {
     });
   });
 
+  describe('Test ACL of the fields', () => {
+    it('should render only the default and advanced fields whose attribute ACL rule is allowed', async () => {
+      await wrapper.setProps({
+        fields: fields.map((field) =>
+          ['lastName', 'email'].includes(field.name)
+            ? { ...field, acl: ['refused'] }
+            : field
+        ),
+      });
+
+      expect(
+        wrapper.vm.defaultFieldsDefinitions.map((field) => field.name)
+      ).toEqual(['firstName']);
+      expect(
+        wrapper.vm.advancedFieldsDefinitions.map((field) => field.name)
+      ).toEqual(['isActive']);
+    });
+
+    it('should hide the toggle button when every advanced field is refused', async () => {
+      await wrapper.setProps({
+        fields: fields.map((field) => ({ ...field, acl: ['refused'] })),
+      });
+
+      expect(wrapper.vm.advancedFieldsDefinitions).toEqual([]);
+    });
+
+    describe('Test computed: isAdvancedSectionDisplayed', () => {
+      it('should be displayed when it is expanded and holds an allowed field', () => {
+        wrapper.vm.toggleExpanded();
+
+        expect(wrapper.vm.isAdvancedSectionDisplayed).toBe(true);
+      });
+
+      it('should not be displayed when it is collapsed', () => {
+        expect(wrapper.vm.isAdvancedSectionDisplayed).toBe(false);
+      });
+
+      it('should not be displayed when every advanced field becomes refused while it is expanded, then again once one is allowed', async () => {
+        wrapper.vm.toggleExpanded();
+
+        await wrapper.setProps({
+          fields: fields.map((field) =>
+            ['email', 'isActive'].includes(field.name)
+              ? { ...field, acl: ['refused'] }
+              : field
+          ),
+        });
+
+        expect(wrapper.vm.isAdvancedSectionDisplayed).toBe(false);
+
+        await wrapper.setProps({ fields });
+
+        expect(wrapper.vm.isAdvancedSectionDisplayed).toBe(true);
+      });
+    });
+
+    describe('Test refused filters', () => {
+      const refusedEmailFields = fields.map((field) =>
+        field.name === 'email' ? { ...field, acl: ['refused'] } : field
+      );
+
+      it('should not emit the filter of a refused field on change', async () => {
+        await wrapper.setProps({ fields: refusedEmailFields });
+
+        wrapper.vm.onFilterChange({
+          firstName: 'John',
+          email: 'john@example.com',
+        });
+
+        expect(wrapper.emitted('update:filters')).toEqual([
+          [{ firstName: 'John' }],
+        ]);
+      });
+
+      it('should not emit the filter of a nested field refused for the changed filters', async () => {
+        await wrapper.setProps({
+          fields: [
+            ...fields,
+            {
+              name: 'extraParameters.login',
+              type: 'String',
+              input: 'Text',
+              inputSettings: {},
+              acl: ['refused'],
+            },
+          ],
+        });
+
+        wrapper.vm.onFilterChange({
+          firstName: 'John',
+          extraParameters: { login: 'jdoe' },
+        });
+
+        expect(wrapper.emitted('update:filters')).toEqual([
+          [{ firstName: 'John' }],
+        ]);
+      });
+
+      it('should evaluate the refused fields with the changed filters', async () => {
+        await wrapper.setProps({
+          fields: fields.map((field) => ({ ...field, acl: ['allowed'] })),
+        });
+        const updatedFilters = { firstName: 'John' };
+
+        wrapper.vm.onFilterChange(updatedFilters);
+
+        expect(mockIsAllowed).toHaveBeenLastCalledWith(
+          ['allowed'],
+          updatedFilters
+        );
+      });
+
+      it('should emit the received filters without the value of a refused field at once', () => {
+        wrapper = shallowMount(AdvancedSearchCard, {
+          props: {
+            ...defaultProps,
+            fields: refusedEmailFields,
+            filters: { firstName: 'John', email: 'john@example.com' },
+          },
+        });
+
+        expect(wrapper.emitted('update:filters')).toEqual([
+          [{ firstName: 'John' }],
+        ]);
+      });
+
+      it.each([
+        ['no refused field', fields, { email: 'john@example.com' }],
+        ['a refused field without value', refusedEmailFields, { email: null }],
+      ])(
+        'should not emit the received filters with %s',
+        async (_, fieldsProp, filters) => {
+          await wrapper.setProps({ fields: fieldsProp, filters });
+
+          expect(wrapper.emitted('update:filters')).toBeUndefined();
+        }
+      );
+    });
+
+    it('should evaluate the attribute ACL rules with the filters', async () => {
+      await wrapper.setProps({
+        fields: fields.map((field) => ({ ...field, acl: ['allowed'] })),
+      });
+
+      expect(wrapper.vm.defaultFieldsDefinitions).toHaveLength(2);
+      expect(mockIsAllowed).toHaveBeenCalledWith(
+        ['allowed'],
+        wrapper.vm.localFilters
+      );
+    });
+  });
+
   describe('Test function: toggleExpanded', () => {
     it('should toggle isExpanded from false to true', () => {
       expect(wrapper.vm.isExpanded).toBe(false);
@@ -350,6 +505,64 @@ describe('Test component: AdvancedSearchCard', () => {
           'extraParameters.fullname.lastname': 'Doe',
         },
       ]);
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should evaluate its ACL rule with an empty entity when it has none', async () => {
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {});
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
+    });
+
+    it('should emit the received filters without the filters of its fields at once when its ACL rule is refused', () => {
+      wrapper = shallowMount(AdvancedSearchCard, {
+        props: {
+          ...defaultProps,
+          acl: ['refused'],
+          filters: { firstName: 'John', email: 'john@example.com' },
+        },
+      });
+
+      expect(wrapper.vm.refusedFields(wrapper.vm.localFilters)).toEqual(fields);
+      expect(wrapper.emitted('update:filters')).toEqual([[{}]]);
+    });
+
+    it('should clear the filters of its fields when its ACL rule becomes refused', async () => {
+      await wrapper.setProps({ filters: { firstName: 'John' } });
+
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.emitted('update:filters')).toEqual([[{}]]);
+    });
+
+    it('should not emit the filters when its ACL rule is refused and its fields hold no value', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.emitted('update:filters')).toBeUndefined();
     });
   });
 });

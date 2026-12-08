@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-card
+    v-if="isAllowedByAcl"
     class="entity-details-card"
     v-bind="uiProps.card"
   >
@@ -50,6 +51,7 @@
           :entity="entity"
           :to="formatsByField.get(field)?.to"
           :route-dependencies="formatsByField.get(field)?.routeDependencies"
+          :link-acl="formatsByField.get(field)?.linkAcl"
           :is-loading="isLoading"
           class="q-ma-sm"
           :ui-namespace="`${localUiNamespace}.${field}`"
@@ -75,12 +77,19 @@ import {
 import { computed } from 'vue';
 import InformationCard from './InformationCard.vue';
 import type { EntityDetailsCardProps } from '../../types/entityDetailsCard';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = withDefaults(defineProps<EntityDetailsCardProps>(), {
   fieldOrder: () => [],
   showRemainingFields: false,
   isLoading: false,
 });
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const { formatValue } = useValueFormatter();
 const { ui } = useUiDesign();

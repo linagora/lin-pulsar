@@ -28,7 +28,10 @@ import { shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ButtonsCard from '../../../../src/components/card/ButtonsCard.vue';
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   useScopedI18n: () => ({
     t: vi.fn(() => ({})),
   }),
@@ -117,6 +120,37 @@ describe('Test component: ButtonsCard', () => {
       await wrapper.vm.$nextTick();
 
       expect(wrapper.vm.confirmBtnType).toEqual('submit');
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should evaluate its ACL rule with an empty entity when it has none', async () => {
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {});
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

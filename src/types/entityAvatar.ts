@@ -24,16 +24,14 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 import type { AvatarOptions } from './diceBear';
 
 /**
  * Props of the `EntityAvatar` component.
  */
-export interface EntityAvatarProps extends Pick<
-  CommonComponentProps,
-  'i18nScope'
-> {
+export interface EntityAvatarProps
+  extends Pick<CommonComponentProps, 'i18nScope'>, DisplayAclProps {
   /**
    * Base UI namespace for the design configuration, falling back to `instanceId` when absent.
    */

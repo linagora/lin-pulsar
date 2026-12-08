@@ -25,13 +25,14 @@
  */
 
 import type { QTableProps } from 'quasar';
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 import type { GenericTableColumn } from './ModuleGenericTablePageOptions';
 
 /**
  * Props for the GenericEntityTable component.
  */
-export interface GenericEntityTableProps extends CommonComponentProps {
+export interface GenericEntityTableProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Array of columns as expected by Quasar QTable.
    */

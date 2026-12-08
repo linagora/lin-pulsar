@@ -28,6 +28,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { shallowMount } from '@vue/test-utils';
 import BlurLoader from '../../../../src/components/loader/BlurLoader.vue';
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
+vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
+}));
+
 describe('Test component: BlurLoader', () => {
   let wrapper;
 
@@ -48,15 +54,6 @@ describe('Test component: BlurLoader', () => {
 
       expect(wrapper.vm.width).toEqual('xl');
     });
-
-    it('should validate value', () => {
-      const validator = BlurLoader.props.width.validator;
-
-      expect(validator('xs')).toBe(true);
-      expect(validator('md')).toBe(true);
-      expect(validator('')).toBe(false);
-      expect(validator('medium')).toBe(false);
-    });
   });
 
   describe('Test props: height', () => {
@@ -70,15 +67,6 @@ describe('Test component: BlurLoader', () => {
       await wrapper.vm.$nextTick();
 
       expect(wrapper.vm.height).toEqual('xl');
-    });
-
-    it('should validate value', () => {
-      const validator = BlurLoader.props.height.validator;
-
-      expect(validator('xs')).toBe(true);
-      expect(validator('md')).toBe(true);
-      expect(validator('')).toBe(false);
-      expect(validator('medium')).toBe(false);
     });
   });
 
@@ -106,6 +94,23 @@ describe('Test component: BlurLoader', () => {
 
       expect(wrapper.vm.widthClass).toEqual('blur-loader--width-xl');
     });
+
+    it.each(['medium', '', 'constructor'])(
+      'should give no class to the unknown preset "%s" and log a warning',
+      (width) => {
+        const consoleWarn = vi
+          .spyOn(console, 'warn')
+          .mockImplementation(() => {});
+
+        wrapper = shallowMount(BlurLoader, { props: { width } });
+
+        expect(wrapper.vm.widthClass).toBeUndefined();
+        expect(consoleWarn).toHaveBeenCalledWith(
+          `[LinPulsar] Invalid BlurLoader width "${width}", expected one of: xs, sm, md, lg, xl`
+        );
+        consoleWarn.mockRestore();
+      }
+    );
   });
 
   describe('Test computed: heightClass', () => {
@@ -118,6 +123,23 @@ describe('Test component: BlurLoader', () => {
 
       expect(wrapper.vm.heightClass).toEqual('blur-loader--height-xl');
     });
+
+    it.each(['medium', '', 'constructor'])(
+      'should give no class to the unknown preset "%s" and log a warning',
+      (height) => {
+        const consoleWarn = vi
+          .spyOn(console, 'warn')
+          .mockImplementation(() => {});
+
+        wrapper = shallowMount(BlurLoader, { props: { height } });
+
+        expect(wrapper.vm.heightClass).toBeUndefined();
+        expect(consoleWarn).toHaveBeenCalledWith(
+          `[LinPulsar] Invalid BlurLoader height "${height}", expected one of: xs, sm, md, lg, xl`
+        );
+        consoleWarn.mockRestore();
+      }
+    );
   });
 
   describe('Test computed: primaryClass', () => {
@@ -129,6 +151,37 @@ describe('Test component: BlurLoader', () => {
       await wrapper.vm.$nextTick();
 
       expect(wrapper.vm.primaryClass).toEqual('blur-loader--primary');
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should evaluate its ACL rule with an empty entity when it has none', async () => {
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {});
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

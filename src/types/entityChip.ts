@@ -24,15 +24,13 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props of the `EntityChip` component.
  */
-export interface EntityChipProps extends Pick<
-  CommonComponentProps,
-  'i18nScope'
-> {
+export interface EntityChipProps
+  extends Pick<CommonComponentProps, 'i18nScope'>, DisplayAclProps {
   /**
    * Base UI namespace of the local design, shared by all the chips under `[uiNamespace].entity-chip` and by the chips
    * of a type under `[uiNamespace].entity-chip.[TYPE]`, which overrides the global design. Falls back to `instanceId`

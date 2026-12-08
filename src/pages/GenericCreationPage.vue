@@ -105,6 +105,7 @@
       >
         <q-card
           v-for="formSection in options.formSections"
+          v-show="displayedFormSections.includes(formSection)"
           v-bind="uiProps.card[formSection.id]"
           :key="formSection.id"
           :data-cy="`form-section-card_${formSection.id}`"
@@ -136,7 +137,7 @@
             :data-cy="`field-container_${formSection.id}`"
           >
             <LinPulsarZoneRenderer
-              :zone="`${instanceId}.content.form-section-${formSection.id}.prepend`"
+              :zone="formSectionZoneName(formSection.id, 'prepend')"
               :entity="entity || {}"
               :instance-id="instanceId"
               :ui-namespace="`${uiNamespace}.form-section-${formSection.id}`"
@@ -157,7 +158,7 @@
               :ui-namespace="`${uiNamespace}.form-section-${formSection.id}`"
             />
             <LinPulsarZoneRenderer
-              :zone="`${instanceId}.content.form-section-${formSection.id}.append`"
+              :zone="formSectionZoneName(formSection.id, 'append')"
               :entity="entity || {}"
               :instance-id="instanceId"
               :ui-namespace="`${uiNamespace}.form-section-${formSection.id}`"
@@ -211,6 +212,7 @@ import {
   LinPulsarZoneRenderer,
   saveEntity,
   uiEventSubject,
+  useLinPulsarZoneStore,
   useNotify,
   useNunjucks,
   useScopedI18n,
@@ -222,6 +224,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ButtonsCard from '../components/card/ButtonsCard.vue';
 import EntityAttributeField from '../components/field/EntityAttributeField.vue';
 import { useApiEndpointContext } from '../composables/useApiEndpointContext';
+import { useAttributeAcl } from '../composables/useAttributeAcl';
 import { useFormEntity } from '../composables/useFormEntity';
 import { useRoutePathContext } from '../composables/useRoutePathContext';
 import type {
@@ -254,6 +257,35 @@ const { t, te } = useScopedI18n(i18nScope.value);
 const { Notify } = useNotify();
 const { ui } = useUiDesign();
 const { renderString } = useNunjucks();
+const { isAttributeAllowed } = useAttributeAcl(entity);
+const { hasAllowedZoneEntries } = useLinPulsarZoneStore();
+
+/**
+ * Name of a zone of a form section, rendered before or after its fields.
+ * @param id - The identifier of the form section.
+ * @param location - Where the zone is rendered in the section.
+ * @returns The name of the zone.
+ */
+function formSectionZoneName(id: string, location: 'prepend' | 'append') {
+  return `${instanceId.value}.content.form-section-${id}.${location}`;
+}
+
+/**
+ * Form sections displayed, in their configured order. A section whose fields are all refused by the ACL rule of their
+ * attribute is hidden, so that it leaves no empty card, unless one of its zones has an entry allowed for the entity:
+ * its fields hide themselves, but not its card. It is hidden, not removed: the field components stay instantiated, so
+ * that they keep the values of their attributes consistent, such as the selection of a dynamic list dropped when its
+ * route changes.
+ */
+const displayedFormSections = computed(() =>
+  options.value.formSections.filter(
+    ({ id, fields }) =>
+      fields.length === 0 ||
+      fields.some(isAttributeAllowed) ||
+      hasAllowedZoneEntries(formSectionZoneName(id, 'prepend'), entity.value) ||
+      hasAllowedZoneEntries(formSectionZoneName(id, 'append'), entity.value)
+  )
+);
 
 const uiProps = computed(() =>
   options.value.formSections.reduce<GenericCreationPageUIProps>(

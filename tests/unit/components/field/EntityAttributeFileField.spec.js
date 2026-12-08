@@ -40,11 +40,14 @@ vi.mock('../../../../src/composables/useApiEndpointContext', () => ({
   useApiEndpointContext: () => mockApiEndpointContext,
 }));
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue, setNestedValue } = await vi.importActual(
     '@linagora/lin-pulsar-core'
   );
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
     setNestedValue,
     useUiDesign: () => ({
@@ -186,6 +189,38 @@ describe('Test component: EntityAttributeFileField', () => {
       await wrapper.setProps({ entity: { name: 'entity-name' } });
 
       expect(wrapper.vm.localValue).toEqual(null);
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
+    });
+
+    it('should be hidden when the ACL rule of its attribute is refused', async () => {
+      await wrapper.setProps({
+        definition: { ...wrapper.props('definition'), acl: ['refused'] },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

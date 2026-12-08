@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-select
+    v-if="isDisplayed"
     v-model="localValue"
     :data-cy="`field_${definition.name}`"
     class="entity-attribute-dynamic-list-field"
@@ -133,6 +134,7 @@ import type {
   DynamicListFieldProps,
   EntityAttributeFieldOutputs,
 } from '../../types/field';
+import { useFieldDisplayAcl } from '../../composables/useFieldDisplayAcl';
 
 /** Payload received from the Quasar virtual scroll event. */
 interface VirtualScrollPayload {
@@ -159,7 +161,16 @@ interface PagedFetch {
 const props = withDefaults(defineProps<DynamicListFieldProps>(), {
   ignoreRules: false,
   context: () => ({}),
+  hidden: false,
 });
+
+/**
+ * Whether the field is allowed, according to its ACL rule and to the ACL rule of its attribute, evaluated with the
+ * entity of the form.
+ */
+const isAllowedByAcl = useFieldDisplayAcl(props);
+/** Whether the field is displayed: allowed by its ACL rules, and not hidden by the field holding it (`hidden`). */
+const isDisplayed = computed(() => isAllowedByAcl.value && !props.hidden);
 const emits = defineEmits<EntityAttributeFieldOutputs>();
 const localI18nScope = `${props.i18nScope}.fields.${props.definition.name}`;
 
@@ -403,6 +414,30 @@ function isLoadedAtOnce(): boolean {
   );
 }
 
+/**
+ * Loads the first page of the current fetch, unless it is loaded or loading already, or the list
+ * waits for its opening (`loadOnOpen`) without having to load at once (`isLoadedAtOnce`). A field
+ * hidden by its ACL or by the field holding it loads nothing: its fetch follows the route, and its
+ * first page is loaded once the field is displayed.
+ */
+function loadFirstPageIfDisplayed() {
+  const pagedFetch = currentFetch;
+  if (!pagedFetch || !isDisplayed.value) {
+    return;
+  }
+  if (isLoadedAtOnce()) {
+    isWaitingForOpening.value = false;
+  }
+  if (
+    isWaitingForOpening.value ||
+    pagedFetch.nextPage > 0 ||
+    pagedFetch.hasPendingRequest
+  ) {
+    return;
+  }
+  loadFirstPage(pagedFetch);
+}
+
 watch(
   () => getNestedValue(props.entity, props.definition.name),
   (newValue) => {
@@ -413,16 +448,19 @@ watch(
       presetValue = value;
     }
     localValue.value = value;
-    if (currentFetch && isLoadedAtOnce()) {
-      isWaitingForOpening.value = false;
-      loadFirstPage(currentFetch);
+    // Only a list waiting for its opening loads here, once it holds preset values: an edit of the
+    // entity does not request again a first page that failed.
+    if (isLoadedAtOnce()) {
+      loadFirstPageIfDisplayed();
     }
   }
 );
 
+// The selection belongs to the route: it is dropped when the route changes, even while the field is
+// hidden, so that the entity never holds a value of another route.
 watch(
   [areDependenciesSatisfied, renderedRoute],
-  async ([areSatisfied, nextRoute]) => {
+  ([areSatisfied, nextRoute]) => {
     if (!areSatisfied || !nextRoute || requestedRoute === nextRoute) {
       return;
     }
@@ -435,26 +473,20 @@ watch(
       allOptions.value = [];
     }
     requestedRoute = nextRoute;
-
-    const pagedFetch = {
+    currentFetch = {
       route: nextRoute,
       controller: new AbortController(),
       nextPage: 0,
       hasMore: true,
       hasPendingRequest: false,
     };
-    currentFetch = pagedFetch;
-
-    if (isLoadedAtOnce()) {
-      isWaitingForOpening.value = false;
-    }
-    if (isWaitingForOpening.value) {
-      return;
-    }
-    await loadFirstPage(pagedFetch);
+    loadFirstPageIfDisplayed();
   },
   { immediate: true }
 );
+
+// A hidden field loads nothing: its first page is loaded once it is displayed.
+watch(isDisplayed, loadFirstPageIfDisplayed);
 
 // The templates read the entity and the context: a change of another field, such as a member added
 // in the same form, can disable or re-enable options already loaded.

@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-chip
+    v-if="isAllowedByAcl"
     v-bind="uiProps"
     class="entity-chip"
     data-cy="entity-chip"
@@ -47,6 +48,7 @@ import {
 } from '@linagora/lin-pulsar-core';
 import { computed } from 'vue';
 import type { EntityChipProps } from '../../types/entityChip';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 /** Global design namespace of the chips, holding the design shared by all the types. */
 const BASE_DESIGN_NAMESPACE = 'entity-chip';
@@ -55,6 +57,12 @@ const BASE_DESIGN_NAMESPACE = 'entity-chip';
 defineOptions({ inheritAttrs: false });
 
 const props = defineProps<EntityChipProps>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const localI18nScope = computed(() => {
   const prefix = props.i18nScope || props.instanceId;

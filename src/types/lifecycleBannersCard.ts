@@ -24,7 +24,7 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Banner to display, with the values of its content.
@@ -60,7 +60,8 @@ export interface LifecycleBanner {
 /**
  * Props for the LifecycleBannersCard component.
  */
-export interface LifecycleBannersCardProps extends CommonComponentProps {
+export interface LifecycleBannersCardProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * I18n scope for localizing the component.
    */

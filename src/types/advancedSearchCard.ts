@@ -24,13 +24,14 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core';
 
 /**
  * Props for the AdvancedSearchCard component.
  */
-export interface AdvancedSearchCardProps extends CommonComponentProps {
+export interface AdvancedSearchCardProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Identifier of the instance used to scope translations and contextual data.
    */

@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-btn
+    v-if="isAllowedByAcl"
     v-bind="uiProps.button"
     :label="t('title')"
     :disable="isDisabled"
@@ -46,10 +47,17 @@ import {
 } from '@linagora/lin-pulsar-core';
 import { computed } from 'vue';
 import type { RedirectButtonProps } from '../../types/redirectButton';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = withDefaults(defineProps<RedirectButtonProps>(), {
   disable: false,
 });
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const localI18nScope = computed(() => {
   const prefix = props.i18nScope || props.instanceId;

@@ -28,15 +28,14 @@ import type {
   LinPulsarAttributeConfiguration,
   TreeNodeType,
 } from '@linagora/lin-pulsar-core';
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props for the AttributeField component.
  * Extends common component props with additional properties specific to entity attributes.
  */
-export interface AttributeFieldProps<
-  T = Record<string, unknown>,
-> extends CommonComponentProps {
+export interface AttributeFieldProps<T = Record<string, unknown>>
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Identifier of the instance used for contextual data.
    */
@@ -408,6 +407,13 @@ export interface DynamicListFieldProps extends AttributeFieldProps<FieldDynamicL
    * variable named `entity`.
    */
   templateEntity?: Record<string, unknown>;
+  /**
+   * Whether the field holding the list hides it, such as an `EntityAttributeGroupedDynamicListField` refused by its
+   * ACL: the list then renders nothing and loads nothing, as when its own ACL refuses it, and still drops its selection
+   * when its route changes.
+   * @default false
+   */
+  hidden?: boolean;
 }
 
 /**

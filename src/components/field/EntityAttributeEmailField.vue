@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-input
+    v-if="isAllowedByAcl"
     v-model="localValue"
     :data-cy="`field_${definition.name}`"
     class="entity-attribute-email-field"
@@ -60,6 +61,7 @@ import type {
   EntityAttributeFieldOutputs,
   FieldEmailSettings,
 } from '../../types/field';
+import { useFieldDisplayAcl } from '../../composables/useFieldDisplayAcl';
 
 const props = withDefaults(
   defineProps<AttributeFieldProps<FieldEmailSettings>>(),
@@ -67,6 +69,12 @@ const props = withDefaults(
     ignoreRules: false,
   }
 );
+
+/**
+ * Whether the field is displayed, according to its ACL rule and to the ACL rule of its attribute, evaluated with the
+ * entity of the form.
+ */
+const isAllowedByAcl = useFieldDisplayAcl(props);
 const emits = defineEmits<EntityAttributeFieldOutputs>();
 const localI18nScope = `${props.i18nScope}.fields.${props.definition.name}`;
 

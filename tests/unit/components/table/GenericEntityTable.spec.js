@@ -31,9 +31,12 @@ import GenericEntityTable from '../../../../src/components/table/GenericEntityTa
 const mockFormatValue = vi.fn(() => 'formatted-value');
 const mockHasZoneEntries = vi.fn(() => false);
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue } = await vi.importActual('@linagora/lin-pulsar-core');
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
     LinPulsarZoneRenderer: {
       name: 'LinPulsarZoneRenderer',
@@ -358,6 +361,45 @@ describe('Test component: GenericEntityTable', () => {
       });
 
       expect(wrapper.vm.columns[0].field).toBe('name');
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      wrapper = mountWithSlots();
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      wrapper = mountWithSlots();
+
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should evaluate its ACL rule with an empty entity when it has none', async () => {
+      wrapper = mountWithSlots();
+
+      await wrapper.setProps({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {});
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      wrapper = mountWithSlots();
+
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

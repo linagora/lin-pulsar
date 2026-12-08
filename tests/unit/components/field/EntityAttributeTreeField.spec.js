@@ -24,7 +24,7 @@
  * LinOpenFactory software.
  */
 
-import { shallowMount } from '@vue/test-utils';
+import { flushPromises, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import EntityAttributeTreeField from '../../../../src/components/field/EntityAttributeTreeField.vue';
@@ -42,11 +42,14 @@ vi.mock('../../../../src/composables/useApiEndpointContext', () => ({
   useApiEndpointContext: () => mockApiEndpointContext,
 }));
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue, setNestedValue } = await vi.importActual(
     '@linagora/lin-pulsar-core'
   );
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
     setNestedValue,
     useUiDesign: () => ({
@@ -255,6 +258,81 @@ describe('Test component: EntityAttributeTreeField', () => {
       expect(mockFetchAllPages).toHaveBeenCalledTimes(2);
       expect(wrapper.vm.displayedError).toBeNull();
       expect(wrapper.vm.nodes).toHaveLength(1);
+    });
+
+    it('should clear the selection made after a successful retry when the route changes, as it belongs to the retried tree', async () => {
+      mockFetchAllPages.mockRejectedValueOnce(new Error('network'));
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.kind }}/tree';
+      mountingOptions.props.entity = { kind: 'first' };
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.retry();
+      await flushPromises();
+      wrapper.vm.updateValue('child-1');
+      await wrapper.setProps({ entity: { kind: 'first', scopeId: 'child-1' } });
+      await wrapper.setProps({
+        entity: { kind: 'second', scopeId: 'child-1' },
+      });
+      await flushPromises();
+
+      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.emitted('update:entity').at(-1)).toEqual([
+        { kind: 'second', scopeId: null },
+      ]);
+    });
+
+    it('should load a failed route again when its dependencies are filled again', async () => {
+      mockFetchAllPages.mockRejectedValueOnce(new Error('network'));
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.kind }}/tree';
+      mountingOptions.props.definition.inputSettings.routeDependencies = [
+        'entity.kind',
+      ];
+      mountingOptions.props.entity = { kind: 'first' };
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      expect(wrapper.vm.displayedError).toEqual('validation.tree.fetchError');
+
+      await wrapper.setProps({ entity: { kind: '' } });
+      await wrapper.setProps({ entity: { kind: 'first' } });
+      await flushPromises();
+
+      expect(mockFetchAllPages).toHaveBeenCalledTimes(2);
+      expect(mockFetchAllPages).toHaveBeenLastCalledWith(
+        '/api/first/tree',
+        50,
+        expect.any(AbortSignal)
+      );
+      expect(wrapper.vm.displayedError).toBeNull();
+    });
+
+    it('should keep the value of the loaded entity when the route changes after a failed load, as on an edition page rendering its route with its empty entity first', async () => {
+      mockFetchAllPages.mockRejectedValueOnce(new Error('not found'));
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.kind }}/tree';
+      mountingOptions.props.entity = {};
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      expect(mockFetchAllPages).toHaveBeenCalledWith(
+        '/api//tree',
+        50,
+        expect.any(AbortSignal)
+      );
+
+      await wrapper.setProps({ entity: { kind: 'first', scopeId: 'child-1' } });
+      await flushPromises();
+
+      expect(wrapper.vm.localValue).toEqual('child-1');
+      expect(wrapper.emitted('update:entity')).toBeUndefined();
+      expect(mockFetchAllPages).toHaveBeenLastCalledWith(
+        '/api/first/tree',
+        50,
+        expect.any(AbortSignal)
+      );
     });
 
     it('should not render the tree while the nodes are loading, so the first tree render holds them', async () => {
@@ -513,6 +591,131 @@ describe('Test component: EntityAttributeTreeField', () => {
       wrapper.vm.updateValue('child-1');
 
       expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
+    });
+
+    it('should be hidden when the ACL rule of its attribute is refused', async () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      await wrapper.setProps({
+        definition: { ...wrapper.props('definition'), acl: ['refused'] },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
+    });
+
+    it.each([
+      ['its ACL rule', { acl: ['refused'] }],
+      [
+        'the ACL rule of its attribute',
+        {
+          definition: {
+            ...initialMountingOptions.props.definition,
+            acl: ['refused'],
+          },
+        },
+      ],
+    ])(
+      'should load nothing while %s is refused, then load once it is allowed',
+      async (_, refusedProps) => {
+        mountingOptions.props = { ...mountingOptions.props, ...refusedProps };
+        wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+        await flushPromises();
+
+        expect(mockFetchAllPages).not.toHaveBeenCalled();
+
+        await wrapper.setProps({
+          acl: undefined,
+          definition: initialMountingOptions.props.definition,
+        });
+        await flushPromises();
+
+        expect(mockFetchAllPages).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('should drop the selection when its route changes while it is hidden, without loading, then load the new route once displayed', async () => {
+      mountingOptions.props.acl = ['refused'];
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.kind }}/tree';
+      mountingOptions.props.entity = { kind: 'first', scopeId: 'child-1' };
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({
+        entity: { kind: 'second', scopeId: 'child-1' },
+      });
+      await flushPromises();
+
+      expect(mockFetchAllPages).not.toHaveBeenCalled();
+      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.emitted('update:entity')).toEqual([
+        [{ kind: 'second', scopeId: null }],
+      ]);
+
+      await wrapper.setProps({ acl: ['allowed'] });
+      await flushPromises();
+
+      expect(mockFetchAllPages).toHaveBeenCalledExactlyOnceWith(
+        '/api/second/tree',
+        50,
+        expect.any(AbortSignal)
+      );
+    });
+
+    it('should load a failed route again when it is displayed again', async () => {
+      mockFetchAllPages.mockRejectedValueOnce(new Error('network'));
+      mountingOptions.props.acl = ['allowed'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({ acl: ['refused'] });
+      await wrapper.setProps({ acl: ['allowed'] });
+      await flushPromises();
+
+      expect(mockFetchAllPages).toHaveBeenCalledTimes(2);
+      expect(wrapper.vm.displayedError).toBeNull();
+    });
+
+    it('should not load its route again when it is displayed again after loading it', async () => {
+      mountingOptions.props.acl = ['allowed'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({ acl: ['refused'] });
+      await wrapper.setProps({ acl: ['allowed'] });
+      await flushPromises();
+
+      expect(mockFetchAllPages).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -42,11 +42,14 @@ vi.mock('../../../../src/composables/useApiEndpointContext', () => ({
   useApiEndpointContext: () => mockApiEndpointContext,
 }));
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue, setNestedValue } = await vi.importActual(
     '@linagora/lin-pulsar-core'
   );
   return {
+    useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
     setNestedValue,
     useUiDesign: () => ({
@@ -399,6 +402,21 @@ describe('Test component: EntityAttributeDynamicListField', () => {
         },
         expect.any(AbortSignal)
       );
+    });
+
+    it('should not request a failed first page again when the value of the entity changes', async () => {
+      mockGetDynamicListPage.mockRejectedValueOnce(new Error('Network error'));
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+      expect(wrapper.vm.error).toEqual('validation.dynamicList.fetchError');
+
+      await wrapper.setProps({
+        entity: { ...mountingOptions.props.entity, type: 'value2' },
+      });
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.error).toEqual('validation.dynamicList.fetchError');
     });
 
     it('should not reload when the entity changes outside of the route', async () => {
@@ -2405,6 +2423,207 @@ describe('Test component: EntityAttributeDynamicListField', () => {
       await wrapper.vm.onPopupShow();
 
       expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should be displayed without ACL rule', () => {
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', async () => {
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', async () => {
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+
+      await wrapper.setProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
+    });
+
+    it('should be hidden when the ACL rule of its attribute is refused', async () => {
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+
+      await wrapper.setProps({
+        definition: { ...wrapper.props('definition'), acl: ['refused'] },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
+    });
+
+    it.each([
+      ['its ACL rule', { acl: ['refused'] }],
+      [
+        'the ACL rule of its attribute',
+        {
+          definition: {
+            ...initialMountingOptions.props.definition,
+            acl: ['refused'],
+          },
+        },
+      ],
+    ])(
+      'should load nothing while %s is refused, then load once it is allowed',
+      async (_, refusedProps) => {
+        mountingOptions.props = { ...mountingOptions.props, ...refusedProps };
+        wrapper = shallowMount(
+          EntityAttributeDynamicListField,
+          mountingOptions
+        );
+        await flushPromises();
+
+        expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+
+        await wrapper.setProps({
+          acl: undefined,
+          definition: initialMountingOptions.props.definition,
+        });
+        await flushPromises();
+
+        expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('should drop the selection when its route changes while it is hidden, without loading, then load the new route once displayed', async () => {
+      mountingOptions.props.acl = ['refused'];
+      mountingOptions.props.entity.organizationId = 'org-1';
+      mountingOptions.props.entity.type = 'unit-a';
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/organizations/{{ entity.organizationId }}/units';
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({
+        entity: {
+          name: 'entity-name',
+          organizationId: 'org-2',
+          type: 'unit-a',
+        },
+      });
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.emitted('update:entity')).toEqual([
+        [{ name: 'entity-name', organizationId: 'org-2', type: null }],
+      ]);
+
+      await wrapper.setProps({ acl: ['allowed'] });
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledExactlyOnceWith(
+        '/api/organizations/org-2/units',
+        { page: 0, size: 10 },
+        expect.any(AbortSignal)
+      );
+    });
+
+    it('should load nothing while the field holding it hides it, still drop the selection when its route changes, then load the new route once displayed', async () => {
+      mountingOptions.props.hidden = true;
+      mountingOptions.props.entity.organizationId = 'org-1';
+      mountingOptions.props.entity.type = 'unit-a';
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/organizations/{{ entity.organizationId }}/units';
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      expect(wrapper.vm.isDisplayed).toBe(false);
+
+      await wrapper.setProps({
+        entity: {
+          name: 'entity-name',
+          organizationId: 'org-2',
+          type: 'unit-a',
+        },
+      });
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+      expect(wrapper.emitted('update:entity')).toEqual([
+        [{ name: 'entity-name', organizationId: 'org-2', type: null }],
+      ]);
+
+      await wrapper.setProps({ hidden: false });
+      await flushPromises();
+
+      expect(wrapper.vm.isDisplayed).toBe(true);
+      expect(mockGetDynamicListPage).toHaveBeenCalledExactlyOnceWith(
+        '/api/organizations/org-2/units',
+        { page: 0, size: 10 },
+        expect.any(AbortSignal)
+      );
+    });
+
+    it('should not load its route again when it is displayed again after its first page', async () => {
+      mountingOptions.props.acl = ['allowed'];
+      wrapper = shallowMount(EntityAttributeDynamicListField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({ acl: ['refused'] });
+      await wrapper.setProps({ acl: ['allowed'] });
+      await flushPromises();
+
+      expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+    });
+
+    describe('with loadOnOpen', () => {
+      beforeEach(() => {
+        mountingOptions.props.definition.inputSettings.loadOnOpen = true;
+      });
+
+      it('should not load the preset values received while it is hidden, then load them once it is displayed again', async () => {
+        mountingOptions.props.acl = ['allowed'];
+        wrapper = shallowMount(
+          EntityAttributeDynamicListField,
+          mountingOptions
+        );
+        await flushPromises();
+
+        await wrapper.setProps({
+          acl: ['refused'],
+          entity: { ...mountingOptions.props.entity, type: 'value2' },
+        });
+        await flushPromises();
+
+        expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+        expect(wrapper.vm.isWaitingForOpening).toBe(true);
+
+        await wrapper.setProps({ acl: ['allowed'] });
+        await flushPromises();
+
+        expect(mockGetDynamicListPage).toHaveBeenCalledTimes(1);
+        expect(wrapper.vm.allOptions).toEqual(mockPage.content);
+      });
+
+      it('should keep waiting for its opening when it is displayed again without preset value', async () => {
+        mountingOptions.props.acl = ['allowed'];
+        wrapper = shallowMount(
+          EntityAttributeDynamicListField,
+          mountingOptions
+        );
+        await flushPromises();
+
+        await wrapper.setProps({ acl: ['refused'] });
+        await wrapper.setProps({ acl: ['allowed'] });
+        await flushPromises();
+
+        expect(mockGetDynamicListPage).not.toHaveBeenCalled();
+        expect(wrapper.vm.isWaitingForOpening).toBe(true);
+      });
     });
   });
 });

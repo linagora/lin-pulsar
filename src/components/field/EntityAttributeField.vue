@@ -36,6 +36,7 @@
     :definition="definition"
     :entity="entity"
     :ignore-rules="ignoreRules"
+    :acl="acl"
     @update:entity="updateEntity"
   />
   <!-- v8 ignore stop -->
@@ -50,6 +51,12 @@ import type {
   EntityAttributeFieldOutputs,
 } from '../../types/field';
 
+/**
+ * The field component of the input type is rendered whatever the ACL: it receives the `acl` rule, evaluates it with the
+ * rule of its attribute (`definition.acl`), and renders nothing and loads nothing while it is refused. It stays
+ * instantiated, so that it keeps the value of its attribute consistent while it is hidden, such as the selection of a
+ * dynamic list dropped when its route changes.
+ */
 const props = withDefaults(defineProps<AttributeFieldProps>(), {
   ignoreRules: false,
 });

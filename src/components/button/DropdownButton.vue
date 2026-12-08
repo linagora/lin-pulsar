@@ -27,6 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <q-btn-dropdown
+    v-if="isAllowedByAcl"
     v-bind="uiProps.dropdownBtn"
     :label="t('title')"
     class="dropdown-button"
@@ -163,8 +164,15 @@ import type {
   MenuItemUIProps,
   ParentMenuItemUIProps,
 } from '../../types/dropdownButton';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = defineProps<DropdownButtonProps>();
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
 
 const emit = defineEmits<DropdownButtonOutputs>();
 

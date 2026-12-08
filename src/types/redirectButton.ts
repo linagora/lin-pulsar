@@ -24,12 +24,13 @@
  * LinOpenFactory software.
  */
 
-import type { CommonComponentProps } from './common';
+import type { CommonComponentProps, DisplayAclProps } from './common';
 
 /**
  * Props of the `RedirectButton` component.
  */
-export interface RedirectButtonProps extends CommonComponentProps {
+export interface RedirectButtonProps
+  extends CommonComponentProps, DisplayAclProps {
   /**
    * Module instance identifier, used as i18n scope fallback.
    */

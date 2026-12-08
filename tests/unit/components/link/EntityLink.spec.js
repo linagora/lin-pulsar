@@ -30,7 +30,10 @@ import EntityLink from '../../../../src/components/link/EntityLink.vue';
 
 const mockT = vi.fn((key) => key);
 
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
   getNestedValue: (obj, path) =>
     path.split('.').reduce((acc, key) => acc?.[key], obj),
   useScopedI18n: () => ({
@@ -182,6 +185,43 @@ describe('Test component: EntityLink', () => {
       await wrapper.setProps({ entity: { id: '123' } });
 
       expect(wrapper.vm.areDependenciesSatisfied).toBe(true);
+    });
+  });
+
+  describe('Test computed: isLinked', () => {
+    it('should render a link without ACL rule', () => {
+      expect(wrapper.vm.isLinked).toBe(true);
+    });
+
+    it('should render a link when its ACL rule is allowed, evaluated with the entity', () => {
+      wrapper = mountComponent({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isLinked).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(
+        ['allowed'],
+        defaultProps.entity
+      );
+    });
+
+    it('should render plain text when its ACL rule is refused', () => {
+      wrapper = mountComponent({ acl: ['refused'] });
+
+      expect(wrapper.vm.isLinked).toBe(false);
+    });
+
+    it('should render plain text when a route dependency is missing', () => {
+      wrapper = mountComponent({
+        entity: { firstname: 'John' },
+        routeDependencies: ['entity.id'],
+      });
+
+      expect(wrapper.vm.isLinked).toBe(false);
+    });
+
+    it('should render plain text when the destination is not a path of the application', () => {
+      wrapper = mountComponent({ to: '//example.com' });
+
+      expect(wrapper.vm.isLinked).toBe(false);
     });
   });
 });

@@ -27,7 +27,7 @@
 <template>
   <!-- v8 ignore start -->
   <router-link
-    v-if="areDependenciesSatisfied && targetRoute"
+    v-if="isLinked"
     class="entity-link"
     data-cy="entity-link"
     :to="targetRoute"
@@ -47,6 +47,7 @@
 <script setup lang="ts">
 import { useScopedI18n } from '@linagora/lin-pulsar-core';
 import { computed } from 'vue';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 import { useTemplatedRoute } from '../../composables/useTemplatedRoute';
 import type { EntityLinkProps } from '../../types/entityLink';
 
@@ -91,6 +92,23 @@ const targetRoute = computed(() => {
   const route = renderedRoute.value.replace(/[\t\n\r]/g, '').trim();
   return APP_PATH.test(route) ? route : '';
 });
+
+/** Whether the link is allowed, according to its ACL rule evaluated with the entity. */
+const isLinkAllowed = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
+
+/**
+ * Whether the label is rendered as a link: when the link is allowed by its ACL rule, its dependencies are satisfied and
+ * its destination is an absolute path of the application. Otherwise the label is rendered as plain text.
+ */
+const isLinked = computed(
+  () =>
+    isLinkAllowed.value &&
+    areDependenciesSatisfied.value &&
+    targetRoute.value !== ''
+);
 </script>
 
 <style scoped></style>
