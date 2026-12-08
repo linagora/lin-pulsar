@@ -96,7 +96,20 @@ const { MockLinPulsarFilterSet } = vi.hoisted(() => ({
   },
 }));
 
+/**
+ * Resolves the rule of an ACL type as lin-pulsar-core does, then refuses the rules containing `refused`.
+ * @param acl - The ACL of the page.
+ * @param type - The ACL type of the action.
+ * @returns Whether the action is allowed.
+ */
+const resolveActionAcl = (acl, type) => {
+  const rule = !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
+  return !rule?.includes('refused');
+};
+const mockIsActionAllowed = vi.fn(resolveActionAcl);
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isActionAllowed: mockIsActionAllowed }),
   getEntities: vi.fn(() => Promise.resolve(buildEntityPage())),
   getNestedValue: (obj, path) =>
     path.split('.').reduce((acc, key) => acc?.[key], obj),
@@ -166,6 +179,7 @@ describe('Test component: GenericTablePage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockIsActionAllowed.mockImplementation(resolveActionAcl);
     mockModuleOptions = { ...baseModuleOptions };
     getEntities.mockImplementation(() => Promise.resolve(buildEntityPage()));
     wrapper = shallowMount(GenericTablePage, {
@@ -805,6 +819,80 @@ describe('Test component: GenericTablePage', () => {
       wrapper.unmount();
 
       expect(mockSubscription.unsubscribe).toHaveBeenCalled();
+    });
+  });
+  describe('Test ACL', () => {
+    /**
+     * Mounts the page with the given ACL in its options.
+     * @param acl - The ACL of the page.
+     * @param options - Options overriding the base ones.
+     * @returns The mounted wrapper.
+     */
+    function mountWithAcl(acl, options = {}) {
+      mockModuleOptions = { ...baseModuleOptions, ...options, acl };
+      return shallowMount(GenericTablePage, {
+        global: { stubs: ['GenericEntityTable'] },
+      });
+    }
+
+    const row = { id: 'row-1' };
+
+    it.each([
+      ['no ACL', undefined, { create: true, see: true }],
+      ['a refused rule', ['refused'], { create: false, see: false }],
+      [
+        'a default rule with an overridden type',
+        { default: ['refused'], see: ['allowed'] },
+        { create: false, see: true },
+      ],
+      [
+        'an empty rule lifting the default for a type',
+        { default: ['refused'], create: [] },
+        { create: true, see: false },
+      ],
+    ])('should allow the actions with %s', (_, acl, expected) => {
+      wrapper = mountWithAcl(acl);
+
+      expect({
+        create: wrapper.vm.isCreateAllowed,
+        see: wrapper.vm.isSeeAllowed(row),
+      }).toEqual(expected);
+    });
+
+    it('should evaluate the create ACL without entity and the see ACL with the row', () => {
+      wrapper = mountWithAcl(['allowed']);
+
+      expect(wrapper.vm.isCreateAllowed).toBe(true);
+      expect(wrapper.vm.isSeeAllowed(row)).toBe(true);
+
+      expect(mockIsActionAllowed).toHaveBeenCalledWith(
+        ['allowed'],
+        'create',
+        {}
+      );
+      expect(mockIsActionAllowed).toHaveBeenCalledWith(['allowed'], 'see', row);
+    });
+
+    it('should key the see button state of the loaded items by their identifier, evaluated once per item', async () => {
+      wrapper = mountWithAcl({ see: ['canSee'] });
+      await flushPromises();
+      mockIsActionAllowed.mockImplementation(
+        (acl, type, entity) => !(type === 'see' && entity.id === 'row-2')
+      );
+      wrapper.vm.items = [{ id: 'row-1' }, { id: 'row-2' }];
+      await wrapper.vm.$nextTick();
+      mockIsActionAllowed.mockClear();
+
+      expect(wrapper.vm.seeAllowedItems.get('row-1')).toBe(true);
+      expect(wrapper.vm.seeAllowedItems.get('row-2')).toBe(false);
+      expect(wrapper.vm.seeAllowedItems.size).toBe(2);
+      expect(mockIsActionAllowed).toHaveBeenCalledTimes(2);
+    });
+
+    it('should hide the see button when it is disabled, even when allowed', () => {
+      wrapper = mountWithAcl(['allowed'], { enableSeeButton: false });
+
+      expect(wrapper.vm.isSeeAllowed(row)).toBe(false);
     });
   });
 });

@@ -35,16 +35,22 @@ import { toAclEntity, isActionAcl } from '../services/aclService';
  * ACL type.
  * @param acl - The ACL of the component, as a ref or getter. No ACL allows every action.
  * @param entity - The entity of the component, as a ref or getter, given to the ACL functions.
+ * @param isEntityLoaded - Whether the entity of the component is loaded, as a ref or getter. A component hosted by a
+ *   details page is rendered before the page loads its entity: until it is loaded, every action is refused, since a
+ *   rule reading its attributes could allow an action that the loaded entity refuses. A component whose entity is
+ *   always given omits it.
  * @returns The `can` check of an ACL type.
  */
 export function useActionAcl(
   acl: MaybeRefOrGetter<AclConfig | undefined>,
-  entity: MaybeRefOrGetter<unknown>
+  entity: MaybeRefOrGetter<unknown>,
+  isEntityLoaded: MaybeRefOrGetter<boolean> = true
 ): {
   /**
    * Whether the actions of an ACL type are allowed. Reactive when called from a computed or a template. The
    * configurations are not typed: an ACL that is neither a rule nor an object of rules, such as a string, refuses
-   * every action and logs an error, instead of being read as no rule.
+   * every action and logs an error, instead of being read as no rule. Every action is refused while the entity of
+   * the component is not loaded.
    * @param type - The ACL type, such as `create` or `delete`.
    * @param actionEntity - The entity of the action when it differs from the entity of the component, such as the
    *   row of a table.
@@ -56,6 +62,10 @@ export function useActionAcl(
 
   return {
     can: (type, actionEntity = toValue(entity)) => {
+      if (!toValue(isEntityLoaded)) {
+        return false;
+      }
+
       const actionAcl = toValue(acl);
       if (actionAcl != null && !isActionAcl(actionAcl)) {
         console.error(

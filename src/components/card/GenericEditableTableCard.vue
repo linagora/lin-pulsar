@@ -60,7 +60,7 @@
             :i18n-scope="`${localI18nScope}.ButtonsCard`"
           />
           <q-btn
-            v-if="!readOnly && endpoints.create"
+            v-if="isCreateAllowed"
             v-bind="uiProps.addButton"
             :label="t('ButtonsCard.add')"
             class="buttons-card--add-button"
@@ -101,7 +101,7 @@
             :i18n-scope="localI18nScope"
           />
           <q-btn
-            v-if="!readOnly && endpoints.update"
+            v-if="isUpdateAllowed"
             v-bind="uiProps.editButton"
             :label="t('editButton')"
             class="generic-editable-table-card--edit-button"
@@ -109,7 +109,7 @@
             @click="openEditDialog(row)"
           />
           <q-btn
-            v-if="!readOnly && endpoints.delete"
+            v-if="isDeleteAllowed"
             v-bind="uiProps.deleteButton"
             :label="t('deleteButton')"
             class="generic-editable-table-card--delete-button"
@@ -144,12 +144,13 @@ import {
   uiEventSubject,
   useNotify,
   useNunjucks,
+  useLinPulsarZoneStore,
   usePagination,
   useScopedI18n,
   useUiDesign,
 } from '@linagora/lin-pulsar-core';
 import type { Subscription } from 'rxjs';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, useSlots, watch } from 'vue';
 import { DialogKey } from '../../types/dialog';
 import type {
   GenericEditableTableCardOutputs,
@@ -158,6 +159,7 @@ import type {
 import type { GenericTableColumn } from '../../types/ModuleGenericTablePageOptions';
 import GenericEntityTable from '../table/GenericEntityTable.vue';
 import ButtonsCard from './ButtonsCard.vue';
+import { useActionAcl } from '../../composables/useActionAcl';
 
 /**
  * Name of the column hosting the per-row edit and delete buttons. It matches the action scope column
@@ -175,11 +177,71 @@ const props = withDefaults(defineProps<GenericEditableTableCardProps>(), {
 
 const emit = defineEmits<GenericEditableTableCardOutputs>();
 
+/**
+ * Whether the entity owning the collection is resolved. A card hosted by a details page is rendered
+ * before the page has loaded its entity, and receives an empty object in the meantime: rendering the
+ * endpoints at that point would produce a malformed URL, so the load and the actions wait for it.
+ * Cards configured without a parent entity are always considered resolved, so that their static
+ * endpoints are loaded as usual.
+ */
+const isEntityResolved = computed(
+  () => props.entity === undefined || Object.keys(props.entity).length > 0
+);
+
+const { can } = useActionAcl(
+  () => props.acl,
+  () => props.entity,
+  isEntityResolved
+);
+
+/**
+ * Whether the add button is displayed: the card is editable, has a create endpoint and its `create` ACL is allowed.
+ */
+const isCreateAllowed = computed(
+  () => !props.readOnly && !!props.endpoints.create && can('create')
+);
+
+/**
+ * Whether the edit button of the rows is displayed: the card is editable, has an update endpoint and its `update` ACL
+ * is allowed.
+ */
+const isUpdateAllowed = computed(
+  () => !props.readOnly && !!props.endpoints.update && can('update')
+);
+
+/**
+ * Whether the delete button of the rows is displayed: the card is editable, has a delete endpoint and its `delete` ACL
+ * is allowed.
+ */
+const isDeleteAllowed = computed(
+  () => !props.readOnly && !!props.endpoints.delete && can('delete')
+);
+
 const localI18nScope = computed(
   () => `${props.i18nScope}.GenericEditableTableCard`
 );
 const localUiNamespace = computed(
   () => `${props.uiNamespace}.generic-editable-table-card`
+);
+
+const slots = useSlots();
+const linPulsarZoneStore = useLinPulsarZoneStore();
+
+/**
+ * Whether a row can display an action: the edit or the delete button is allowed, a row actions slot is provided, or the
+ * `row-actions` zone holds an entry allowed by its own ACL rule for the entity of the card. A component hiding itself
+ * through its own `acl` prop still counts: its zone entry needs the rule to hide it.
+ */
+const hasRowActions = computed(
+  () =>
+    isUpdateAllowed.value ||
+    isDeleteAllowed.value ||
+    !!slots['prepend-row-actions'] ||
+    !!slots['append-row-actions'] ||
+    linPulsarZoneStore.hasAllowedZoneEntries(
+      `${localUiNamespace.value}.row-actions`,
+      props.entity
+    )
 );
 
 const { t, te, translateOrDefault } = useScopedI18n(localI18nScope.value);
@@ -210,24 +272,17 @@ const nunjucksContext = computed(() => ({
   entity: props.entity ?? {},
 }));
 
-/**
- * Whether the entity owning the collection is resolved. A card hosted by a details page is rendered
- * before the page has loaded its entity, and receives an empty object in the meantime: rendering the
- * endpoints at that point would produce a malformed URL. Cards configured without a parent entity
- * are always considered resolved, so that their static endpoints are loaded as usual.
- */
-const isEntityResolved = computed(
-  () => props.entity === undefined || Object.keys(props.entity).length > 0
-);
-
 const columns = computed<GenericTableColumn[]>(() => {
   const translated: GenericTableColumn[] = props.columns.map((column) => ({
     ...column,
     label: t(column.label),
   }));
 
+  // Without row action, an appended actions column would be an empty column: a user refused both buttons by the ACL,
+  // or a read-only card, does not see it.
   if (
     props.enableRowActions &&
+    hasRowActions.value &&
     !translated.some((column) => column.name === ACTIONS_COLUMN_NAME)
   ) {
     translated.push({

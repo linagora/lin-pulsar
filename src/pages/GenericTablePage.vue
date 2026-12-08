@@ -89,6 +89,7 @@
             :instance-id="instanceId"
           />
           <q-btn
+            v-if="isCreateAllowed"
             v-bind="uiProps.createButton"
             :label="t('ButtonsCard.create')"
             class="buttons-card--create-button"
@@ -146,7 +147,7 @@
                   :i18n-scope="i18nScope"
                 />
                 <q-btn
-                  v-if="options.enableSeeButton !== false"
+                  v-if="seeAllowedItems.get(props.row[options.idKey])"
                   :label="t('seeButton')"
                   :data-cy="`see-button_${props.row[options.idKey]}`"
                   v-bind="uiProps.seeButton"
@@ -216,6 +217,7 @@ import GenericEntityTable from '../components/table/GenericEntityTable.vue';
 import { useApiEndpointContext } from '../composables/useApiEndpointContext';
 import { useRoutePathContext } from '../composables/useRoutePathContext';
 import { useColumnZones } from '../composables/useColumnZones';
+import { useActionAcl } from '../composables/useActionAcl';
 import type {
   GenericTableColumn,
   ModuleGenericTablePageOptions,
@@ -250,6 +252,21 @@ const options = computed(
     getModuleHostConfiguration<ModuleGenericTablePageOptions>(instanceId.value)!
       .options
 );
+
+const { can } = useActionAcl(() => options.value.acl, undefined);
+
+/** Whether the create button is displayed, according to the `create` ACL, evaluated without entity. */
+const isCreateAllowed = computed(() => can('create'));
+
+/**
+ * Whether the see button of a row is displayed: it is not disabled by `enableSeeButton` and the `see` ACL is allowed
+ * for the row.
+ * @param row - The row of the table.
+ * @returns Whether the see button of the row is displayed.
+ */
+function isSeeAllowed(row: Record<string, unknown>): boolean {
+  return options.value.enableSeeButton !== false && can('see', row);
+}
 /**
  * Route of the creation page, bound to the create button. `creationPagePath` is rendered as a
  * Nunjucks template with the parameters of the current route (`params`) and the current query
@@ -341,6 +358,18 @@ const detailPagePaths = computed(
         item[options.value.idKey],
         `${parentPath.value}/${item[options.value.idKey] as string}`,
       ])
+    )
+);
+
+/**
+ * Whether the see button of each loaded item is displayed, keyed by the item identifier read from `options.idKey`.
+ * The `see` ACL of the rows is evaluated once per change of the items or of the ACL state, not at each rendering of
+ * the rows: an unknown ACL function is reported once per row.
+ */
+const seeAllowedItems = computed(
+  () =>
+    new Map(
+      items.value.map((item) => [item[options.value.idKey], isSeeAllowed(item)])
     )
 );
 

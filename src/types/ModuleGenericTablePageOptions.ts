@@ -25,6 +25,7 @@
  */
 
 import type {
+  AclConfig,
   FormatterConfiguration,
   LinPulsarFilter,
 } from '@linagora/lin-pulsar-core';
@@ -148,4 +149,12 @@ export interface ModuleGenericTablePageOptions extends ModulePageOptions {
    * items from the backend, keeping the current pagination and filters.
    */
   reloadTableOn?: string[];
+
+  /**
+   * Optional ACL of the actions of the page: either a rule applied to all its actions, or a rule per ACL type. ACL
+   * types: `create` (create button, evaluated without entity) and `see` (see button of the rows, evaluated with the
+   * row). An action is displayed only when its option allows it too (`enableActions`, `enableSeeButton`). The access
+   * to the page itself is set by the `acl` of the module. No ACL allows every action.
+   */
+  acl?: AclConfig;
 }

@@ -134,5 +134,28 @@ describe('Test composable: useActionAcl', () => {
       entity.value = { id: '1' };
       expect(can('update')).toBe(true);
     });
+
+    it('should refuse every action while the entity is not loaded, without evaluating the ACL, then evaluate it once loaded', () => {
+      mockIsActionAllowed.mockReturnValue(true);
+      const isEntityLoaded = ref(false);
+
+      const { can } = useActionAcl(undefined, {}, isEntityLoaded);
+
+      expect(can('create')).toBe(false);
+      expect(can('see', { id: 'row' })).toBe(false);
+      expect(mockIsActionAllowed).not.toHaveBeenCalled();
+
+      isEntityLoaded.value = true;
+
+      expect(can('create')).toBe(true);
+    });
+
+    it('should consider the entity loaded when the component does not tell', () => {
+      mockIsActionAllowed.mockReturnValue(true);
+
+      const { can } = useActionAcl(undefined, {});
+
+      expect(can('create')).toBe(true);
+    });
   });
 });

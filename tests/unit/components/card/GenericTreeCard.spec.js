@@ -36,7 +36,16 @@ const mockRouterPush = vi.fn();
 const mockSubscription = { unsubscribe: vi.fn() };
 const mockSubscribe = vi.fn(() => mockSubscription);
 
+/**
+ * Resolves the rule of an ACL type as lin-pulsar-core does, then refuses the rules containing `refused`.
+ */
+const mockIsActionAllowed = vi.fn((acl, type) => {
+  const rule = !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
+  return !rule?.includes('refused');
+});
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isActionAllowed: mockIsActionAllowed }),
   LinPulsarZoneRenderer: { template: '<div />' },
   getHttpClient: () => ({
     get: mockHttpGet,
@@ -362,6 +371,56 @@ describe('Test component: GenericTreeCard', () => {
       wrapper.unmount();
 
       expect(signals.at(-1).aborted).toBe(true);
+    });
+  });
+  describe('Test ACL', () => {
+    it.each([
+      ['no ACL', undefined, true],
+      ['an allowed rule', ['allowed'], true],
+      ['a refused rule', ['refused'], false],
+      ['a refused default rule', { default: ['refused'] }, false],
+      [
+        'an allowed actions type overriding the default',
+        { default: ['refused'], actions: ['allowed'] },
+        true,
+      ],
+      [
+        'an empty actions rule lifting the default',
+        { default: ['refused'], actions: [] },
+        true,
+      ],
+    ])('should allow the actions with %s: %s', (_, acl, expected) => {
+      wrapper = mountComponent({ acl });
+
+      expect(wrapper.vm.isActionsAllowed).toBe(expected);
+    });
+
+    it('should evaluate the ACL with the entity of the card', () => {
+      wrapper = mountComponent({ acl: ['allowed'] });
+
+      expect(wrapper.vm.isActionsAllowed).toBe(true);
+      expect(mockIsActionAllowed).toHaveBeenCalledWith(
+        ['allowed'],
+        'actions',
+        defaultProps.entity ?? {}
+      );
+    });
+
+    it('should hide the actions while the entity of the card is not loaded, then display them once it is', async () => {
+      wrapper = mountComponent({ entity: {} });
+
+      expect(wrapper.vm.isActionsAllowed).toBe(false);
+      expect(mockIsActionAllowed).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ entity: { id: 'parent-1' } });
+
+      expect(wrapper.vm.isActionsAllowed).toBe(true);
+    });
+
+    it('should hide the actions when they are disabled, even when allowed', () => {
+      wrapper = mountComponent({ acl: ['allowed'], enableActions: false });
+
+      expect(wrapper.vm.isActionsAllowed).toBe(false);
     });
   });
 });

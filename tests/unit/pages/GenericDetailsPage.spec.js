@@ -68,7 +68,16 @@ function createModuleOptions() {
 
 let mockModuleOptions = createModuleOptions();
 
+/**
+ * Resolves the rule of an ACL type as lin-pulsar-core does, then refuses the rules containing `refused`.
+ */
+const mockIsActionAllowed = vi.fn((acl, type) => {
+  const rule = !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
+  return !rule?.includes('refused');
+});
+
 vi.mock('@linagora/lin-pulsar-core', () => ({
+  useLinPulsarAcl: () => ({ isActionAllowed: mockIsActionAllowed }),
   LinPulsarZoneRenderer: { template: '<div />' },
   getEntityById: vi.fn(() => Promise.resolve({ id: 'test-entity-id' })),
   getModuleHostConfiguration: () => ({
@@ -286,6 +295,88 @@ describe('Test component: GenericDetailsPage', () => {
       expect(mockNotify).not.toHaveBeenCalled();
       expect(mockRouterPush).not.toHaveBeenCalled();
       expect(mockRouterBack).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Test ACL', () => {
+    /**
+     * Mounts the page with the given ACL in its options, once its entity is loaded.
+     * @param acl - The ACL of the page.
+     * @returns The mounted wrapper.
+     */
+    async function mountWithAcl(acl) {
+      mockModuleOptions = { ...createModuleOptions(), acl };
+      const mounted = mountPage();
+      await flushPromises();
+      return mounted;
+    }
+
+    it.each([
+      ['no ACL', undefined, { edit: true, actions: true }],
+      ['a refused rule', ['refused'], { edit: false, actions: false }],
+      [
+        'a default rule with an overridden type',
+        { default: ['refused'], actions: ['allowed'] },
+        { edit: false, actions: true },
+      ],
+      [
+        'an empty rule lifting the default for a type',
+        { default: ['refused'], edit: [] },
+        { edit: true, actions: false },
+      ],
+    ])('should allow the actions with %s', async (_, acl, expected) => {
+      wrapper = await mountWithAcl(acl);
+
+      expect({
+        edit: wrapper.vm.isEditAllowed,
+        actions: wrapper.vm.isActionsAllowed,
+      }).toEqual(expected);
+    });
+
+    it('should evaluate the ACL with the loaded entity', async () => {
+      wrapper = await mountWithAcl(['allowed']);
+
+      expect(wrapper.vm.isEditAllowed).toBe(true);
+      expect(mockIsActionAllowed).toHaveBeenCalledWith(['allowed'], 'edit', {
+        id: 'test-entity-id',
+      });
+    });
+
+    it('should hide the edit button and the actions while the entity is loading, even without ACL', () => {
+      vi.mocked(getEntityById).mockReturnValueOnce(
+        new Promise(() => undefined)
+      );
+      wrapper = mountPage();
+
+      expect(wrapper.vm.isEditAllowed).toBe(false);
+      expect(wrapper.vm.isActionsAllowed).toBe(false);
+    });
+
+    it('should not evaluate the ACL with an empty entity while the entity is loading', async () => {
+      // The page mounted before each test may have evaluated its ACL once loaded.
+      await flushPromises();
+      mockIsActionAllowed.mockClear();
+      mockModuleOptions = { ...createModuleOptions(), acl: ['allowed'] };
+      vi.mocked(getEntityById).mockReturnValueOnce(
+        new Promise(() => undefined)
+      );
+      wrapper = mountPage();
+
+      expect(wrapper.vm.isEditAllowed).toBe(false);
+      expect(wrapper.vm.isActionsAllowed).toBe(false);
+      expect(mockIsActionAllowed).not.toHaveBeenCalled();
+    });
+
+    it('should hide the edit button without edit path, even when allowed', async () => {
+      mockModuleOptions = {
+        ...createModuleOptions(),
+        editPath: undefined,
+        acl: ['allowed'],
+      };
+      wrapper = mountPage();
+      await flushPromises();
+
+      expect(wrapper.vm.isEditAllowed).toBe(false);
     });
   });
 });

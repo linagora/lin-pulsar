@@ -25,6 +25,7 @@
  */
 
 import type {
+  AclConfig,
   FormatterConfiguration,
   LinPulsarAttributeConfiguration,
   LinPulsarDraggableProps,
@@ -129,6 +130,14 @@ export interface GenericSortableListCardProps extends CommonComponentProps {
    * `reloadDetailsOn` option of a details page.
    */
   emitOnCreate?: string;
+
+  /**
+   * Optional ACL of the actions of the card, evaluated with `entity`: either a rule applied to all its actions, or a
+   * rule per ACL type. ACL types: `create` (add button), `update` (edit buttons and reordering of the items), `delete`
+   * (delete buttons of the items). The save button is displayed when `update` or `delete` is allowed. It does not apply
+   * to the display of the card. No ACL allows every action.
+   */
+  acl?: AclConfig;
 }
 
 /**

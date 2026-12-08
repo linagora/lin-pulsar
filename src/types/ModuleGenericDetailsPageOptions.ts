@@ -26,6 +26,7 @@
 
 import type { ModulePageOptions } from './ModulePageOptions';
 import type {
+  AclConfig,
   AclRule,
   FormatterConfiguration,
 } from '@linagora/lin-pulsar-core';
@@ -144,4 +145,13 @@ export interface ModuleGenericDetailsPageOptions extends ModulePageOptions {
    * entity from the backend.
    */
   reloadDetailsOn?: string[];
+
+  /**
+   * Optional ACL of the actions of the page, evaluated with the loaded entity: either a rule applied to all its
+   * actions, or a rule per ACL type. ACL types: `edit` (edit button, displayed only with `editPath`) and `actions`
+   * (components of the `header.actions` zone; the back button stays displayed). Actions are displayed only when
+   * `enableActions` is enabled too. The access to the page itself is set by the `acl` of the module. No ACL allows
+   * every action.
+   */
+  acl?: AclConfig;
 }

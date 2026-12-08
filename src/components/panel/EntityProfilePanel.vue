@@ -115,7 +115,7 @@
         </template>
       </q-img>
       <MenuButton
-        v-if="importOptions?.enabled"
+        v-if="importOptions && isAvatarAllowed"
         :items="avatarMenuItems"
         :entity="entity"
         :instance-id="instanceId"
@@ -241,7 +241,7 @@
 
         <template #append-buttons>
           <FormDialogButton
-            v-if="updateEndpoint"
+            v-if="updateEndpoint && isUpdateAllowed"
             :url="updateEndpoint"
             :body="updateBody"
             method="PUT"
@@ -342,6 +342,7 @@ import MenuButton from '../button/MenuButton.vue';
 import ButtonsCard from '../card/ButtonsCard.vue';
 import EntityDetailsCard from '../card/EntityDetailsCard.vue';
 import BlurLoader from '../loader/BlurLoader.vue';
+import { useActionAcl } from '../../composables/useActionAcl';
 
 const props = withDefaults(defineProps<EntityProfilePanelProps>(), {
   entity: () => ({}),
@@ -353,6 +354,29 @@ const props = withDefaults(defineProps<EntityProfilePanelProps>(), {
 });
 
 const emit = defineEmits<EntityProfilePanelOutputs>();
+
+/**
+ * Whether the entity is loaded, so the templates depending on it render actual values. A panel hosted by a details page
+ * is rendered before the page has loaded its entity, and receives an empty object in the meantime: its actions wait
+ * for it.
+ */
+const isEntityResolved = computed(
+  () => Object.keys(props.entity ?? {}).length > 0
+);
+
+const { can } = useActionAcl(
+  () => props.acl,
+  () => props.entity,
+  isEntityResolved
+);
+
+/** Whether the edit button is displayed: an update endpoint is set and the `update` ACL is allowed. */
+const isUpdateAllowed = computed(() => !!props.updateEndpoint && can('update'));
+
+/** Whether the avatar menu is displayed: the avatar import is enabled and the `avatar` ACL is allowed. */
+const isAvatarAllowed = computed(
+  () => !!props.importOptions?.enabled && can('avatar')
+);
 
 const routePathContext = useRoutePathContext();
 
@@ -459,11 +483,6 @@ const avatarLocationSrc = computed(() => {
 
   return `${location}${location.includes('?') ? '&' : '?'}v=${avatarVersion.value}`;
 });
-
-/** Whether the entity is loaded, so the templates depending on it render actual values. */
-const isEntityResolved = computed(
-  () => Object.keys(props.entity ?? {}).length > 0
-);
 
 /** Whether the stored image is the displayed avatar, rather than the generated DiceBear one. */
 const isStoredAvatarDisplayed = computed(

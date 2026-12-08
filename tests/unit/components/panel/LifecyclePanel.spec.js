@@ -36,18 +36,33 @@ const mockUi = vi.fn((namespace, component) => ({ namespace, component }));
 const mockToDate = vi.fn((value, formatKey) =>
   value ? `${formatKey}:${value}` : ''
 );
-const mockZones = new Set();
+/** Zones holding an entry allowed for the current user. */
+let mockAllowedZones = [];
+const mockHasAllowedZoneEntries = vi.fn((zone) =>
+  mockAllowedZones.includes(zone)
+);
+
+/**
+ * Resolves the rule of an ACL type as lin-pulsar-core does, then refuses the rules containing `refused`.
+ */
+const mockIsActionAllowed = vi.fn((acl, type) => {
+  const rule = !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
+  return !rule?.includes('refused');
+});
 
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue } = await vi.importActual('@linagora/lin-pulsar-core');
   return {
+    useLinPulsarAcl: () => ({
+      isActionAllowed: mockIsActionAllowed,
+    }),
     getNestedValue,
     useCommonMapper: () => ({
       toDate: (...args) => mockToDate(...args),
       toDayJs: (value) => (value ? dayjs(value) : null),
     }),
     useLinPulsarZoneStore: () => ({
-      hasZoneEntries: (zone) => mockZones.has(zone),
+      hasAllowedZoneEntries: mockHasAllowedZoneEntries,
     }),
     useScopedI18n: () => ({ t: (...args) => mockT(...args) }),
     useUiDesign: () => ({ ui: mockUi }),
@@ -91,7 +106,7 @@ describe('Test component: LifecyclePanel', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockZones.clear();
+    mockAllowedZones = [];
     vi.useFakeTimers().setSystemTime(new Date('2026-05-04T12:00:00Z'));
   });
 
@@ -387,9 +402,9 @@ describe('Test component: LifecyclePanel', () => {
     });
 
     it('should be displayed with a component in a zone of the dropdowns', () => {
-      mockZones.add(
-        'test-namespace.lifecycle-panel.lifecycle-buttons-card.append'
-      );
+      mockAllowedZones = [
+        'test-namespace.lifecycle-panel.lifecycle-buttons-card.append',
+      ];
       const wrapper = mountPanel({ entity: emptyEntity });
 
       expect(wrapper.vm.isDisplayed).toEqual(true);
@@ -402,12 +417,98 @@ describe('Test component: LifecyclePanel', () => {
     });
 
     it('should be hidden for a status that is not enabled, even with a component in a zone', () => {
-      mockZones.add(
-        'test-namespace.lifecycle-panel.lifecycle-buttons-card.prepend'
-      );
+      mockAllowedZones = [
+        'test-namespace.lifecycle-panel.lifecycle-buttons-card.prepend',
+      ];
       const wrapper = mountPanel({ enabledStates: ['ACTIVE'] });
 
       expect(wrapper.vm.isDisplayed).toEqual(false);
+    });
+  });
+  describe('Test ACL', () => {
+    const actions = {
+      'reactivation.immediate': action,
+      'deactivation.immediate': action,
+    };
+
+    it('should offer the configured actions without ACL', () => {
+      const wrapper = mountPanel({ actions });
+
+      expect(wrapper.vm.banners[0].actions).toEqual(['reactivation.immediate']);
+      expect(wrapper.vm.menuItems).toEqual({
+        deactivation: [{ key: 'deactivation.immediate', clickable: true }],
+      });
+    });
+
+    it.each([
+      ['a refused rule', ['refused']],
+      ['a refused default rule', { default: ['refused'] }],
+      ['a refused actions type', { actions: ['refused'] }],
+    ])(
+      'should hide the actions with %s, while the banners stay displayed',
+      (_, acl) => {
+        const wrapper = mountPanel({ actions, acl });
+
+        expect(wrapper.vm.menuItems).toEqual({});
+        expect(wrapper.vm.banners).toHaveLength(1);
+        expect(wrapper.vm.banners[0]).toMatchObject({
+          key: 'suspended',
+          actions: [],
+        });
+        expect(wrapper.vm.isDisplayed).toBe(true);
+      }
+    );
+
+    it('should offer the actions when the actions type lifts the default', () => {
+      const wrapper = mountPanel({
+        actions,
+        acl: { default: ['refused'], actions: [] },
+      });
+
+      expect(wrapper.vm.banners[0].actions).toEqual(['reactivation.immediate']);
+    });
+
+    it('should hide the components of the zones of the dropdowns with a refused actions type', () => {
+      mockAllowedZones = [
+        'test-namespace.lifecycle-panel.lifecycle-buttons-card.append',
+      ];
+      const wrapper = mountPanel({
+        entity: {
+          ...suspendedEntity,
+          status: 'INACTIVE',
+          suspensionPeriod: { start: null, end: null },
+        },
+        acl: { actions: ['refused'] },
+      });
+
+      expect(wrapper.vm.isActionsAllowed).toBe(false);
+      expect(wrapper.vm.hasZoneActions).toBe(false);
+      expect(wrapper.vm.isDisplayed).toBe(false);
+    });
+
+    it('should ignore the zones of the dropdowns without an entry allowed for the entity of the panel', () => {
+      const wrapper = mountPanel();
+
+      expect(wrapper.vm.hasZoneActions).toBe(false);
+      expect(mockHasAllowedZoneEntries).toHaveBeenCalledWith(
+        'test-namespace.lifecycle-panel.lifecycle-buttons-card.prepend',
+        suspendedEntity
+      );
+      expect(mockHasAllowedZoneEntries).toHaveBeenCalledWith(
+        'test-namespace.lifecycle-panel.lifecycle-buttons-card.append',
+        suspendedEntity
+      );
+    });
+
+    it('should evaluate the ACL with the entity of the panel', () => {
+      const wrapper = mountPanel({ actions, acl: ['allowed'] });
+
+      expect(wrapper.vm.menuItems).not.toEqual({});
+      expect(mockIsActionAllowed).toHaveBeenCalledWith(
+        ['allowed'],
+        'actions',
+        suspendedEntity
+      );
     });
   });
 });

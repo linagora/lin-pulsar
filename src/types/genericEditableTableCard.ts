@@ -24,7 +24,10 @@
  * LinOpenFactory software.
  */
 
-import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core';
+import type {
+  AclConfig,
+  LinPulsarAttributeConfiguration,
+} from '@linagora/lin-pulsar-core';
 import type { CommonComponentProps } from './common';
 import type {
   GenericTableColumn,
@@ -93,8 +96,9 @@ export interface GenericEditableTableCardProps extends CommonComponentProps {
 
   /**
    * Columns of the table. Labels are translated through the component i18n scope.
-   * A `table_actions` column is automatically appended when not declared, to host
-   * the per-row delete button.
+   * A `table_actions` column is automatically appended when not declared and a row can display an
+   * action (edit or delete button allowed, row actions slot, or allowed entry of the `row-actions`
+   * zone), to host the per-row actions.
    */
   columns: GenericTableColumn[];
 
@@ -167,6 +171,14 @@ export interface GenericEditableTableCardProps extends CommonComponentProps {
    * by components updating the managed collection from outside the card.
    */
   reloadOn?: string[];
+
+  /**
+   * Optional ACL of the actions of the card, evaluated with `entity`: either a rule applied to all its actions, or a
+   * rule per ACL type. ACL types: `create` (add button), `update` (edit button of the rows), `delete` (delete button of
+   * the rows). An action is displayed only when its option allows it too (`readOnly`, `endpoints`). It does not apply
+   * to the display of the card. No ACL allows every action.
+   */
+  acl?: AclConfig;
 }
 
 /**
