@@ -24,6 +24,8 @@
  * LinOpenFactory software.
  */
 
+import type { AclRule } from '@linagora/lin-pulsar-core';
+
 /**
  * Base props that all UI components should extend.
  * Provides UI namespace for design system customization.
@@ -37,4 +39,19 @@ export interface CommonComponentProps {
    * I18n scope for localizing the component.
    */
   i18nScope?: string;
+}
+
+/**
+ * Props of the components without actions, displayed according to an ACL rule evaluated with their entity.
+ */
+export interface DisplayAclProps {
+  /**
+   * Optional ACL rule deciding whether the component is displayed, evaluated with `entity`. No rule displays it.
+   */
+  acl?: AclRule;
+  /**
+   * Entity the ACL rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity,
+   * the rule is evaluated with an empty one.
+   */
+  entity?: unknown;
 }

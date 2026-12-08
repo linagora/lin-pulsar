@@ -26,15 +26,24 @@
 
 import { shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import NavigationMenu from '../../../../src/components/menu/NavigationMenu.vue';
 
 const mockRoute = reactive({ path: '/home' });
+
+/**
+ * Default ACL evaluation of the tests: the rules containing `refused` are refused.
+ * @param acl - The evaluated rule.
+ * @returns Whether the rule is allowed.
+ */
+const allowUnlessRefused = (acl) => !acl?.includes('refused');
+const mockIsAllowed = vi.fn(allowUnlessRefused);
 
 vi.mock('@linagora/lin-pulsar-core', () => ({
   useUiDesign: () => ({
     ui: vi.fn(() => ({})),
   }),
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
 }));
 
 vi.mock('vue-router', () => ({
@@ -60,6 +69,7 @@ describe('Test component: NavigationMenu', () => {
   };
 
   beforeEach(() => {
+    mockIsAllowed.mockImplementation(allowUnlessRefused);
     mockRoute.path = '/home';
     wrapper = shallowMount(NavigationMenu, {
       props: defaultProps,
@@ -234,6 +244,108 @@ describe('Test component: NavigationMenu', () => {
       );
 
       consoleErrorSpy.mockRestore();
+    });
+
+    it('should not report an invalid activeRegex again when the ACL state of the user changes', async () => {
+      const consoleErrorSpy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      const isUsersAllowed = ref(true);
+      mockIsAllowed.mockImplementation(
+        (acl) => !acl?.includes('users') || isUsersAllowed.value
+      );
+      const items = [
+        {
+          id: '1',
+          labelKey: 'nav.home',
+          path: '/home',
+          activeRegex: '^/wrongRegex(',
+        },
+        { id: '2', labelKey: 'nav.users', path: '/users', acl: ['users'] },
+      ];
+      wrapper = mountWithItems(items);
+      expect(wrapper.vm.activeTabPath).toBe('/home');
+
+      isUsersAllowed.value = false;
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.visibleItems).toEqual([items[0]]);
+      expect(wrapper.vm.activeTabPath).toBe('/home');
+      expect(consoleErrorSpy).toHaveBeenCalledOnce();
+
+      consoleErrorSpy.mockRestore();
+    });
+  });
+
+  describe('Test ACL', () => {
+    const aclItems = [
+      { id: '1', labelKey: 'nav.users', path: '/users', acl: ['refused'] },
+      { id: '2', labelKey: 'nav.groups', path: '/groups', acl: ['allowed'] },
+      { id: '3', labelKey: 'nav.roles', path: '/roles' },
+    ];
+
+    const mountWithProps = (props) =>
+      shallowMount(NavigationMenu, {
+        props: { items: aclItems, uiNamespace: 'test-namespace', ...props },
+        global: { stubs: { RouterLink: true } },
+      });
+
+    it('should display only the items whose ACL rule is allowed', () => {
+      wrapper = mountWithProps();
+
+      expect(wrapper.vm.visibleItems).toEqual([aclItems[1], aclItems[2]]);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['refused'], {});
+      expect(mockIsAllowed).toHaveBeenCalledWith(undefined, {});
+    });
+
+    it('should build the design of the displayed items only', () => {
+      wrapper = mountWithProps();
+
+      expect(Object.keys(wrapper.vm.uiProps.routes)).toEqual(['2', '3']);
+    });
+
+    it('should not activate a refused item', async () => {
+      mockRoute.path = '/groups';
+      wrapper = mountWithProps();
+
+      mockRoute.path = '/users';
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.vm.activeTabPath).toBeUndefined();
+      expect(wrapper.emitted('update:activeItem')).toEqual([[aclItems[1]]]);
+    });
+
+    it('should display the items of updated props', async () => {
+      wrapper = mountWithProps();
+
+      await wrapper.setProps({ items: [aclItems[0]] });
+
+      expect(wrapper.vm.visibleItems).toEqual([]);
+      expect(wrapper.vm.uiProps.routes).toEqual({});
+    });
+
+    it('should be displayed without ACL rule', () => {
+      wrapper = mountWithProps();
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+    });
+
+    it('should be displayed when its ACL rule is allowed, evaluated with its entity', () => {
+      wrapper = mountWithProps({
+        acl: ['allowed'],
+        entity: { id: 'acl-entity' },
+      });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(true);
+      expect(mockIsAllowed).toHaveBeenCalledWith(['allowed'], {
+        id: 'acl-entity',
+      });
+    });
+
+    it('should be hidden when its ACL rule is refused', () => {
+      wrapper = mountWithProps({ acl: ['refused'] });
+
+      expect(wrapper.vm.isAllowedByAcl).toBe(false);
     });
   });
 });

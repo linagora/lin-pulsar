@@ -31,6 +31,7 @@
     so that a tab opened in a new tab (Ctrl, Cmd or middle click) does not move the highlight.
   -->
   <q-tabs
+    v-if="isAllowedByAcl"
     v-bind="uiProps.tabs"
     :model-value="activeTabPath"
     class="navigation-menu"
@@ -38,7 +39,7 @@
     @update:model-value="() => undefined"
   >
     <router-link
-      v-for="item in props.items"
+      v-for="item in visibleItems"
       :key="item.id"
       :to="item.path"
       class="navigation-menu--link"
@@ -71,6 +72,8 @@ import type {
   NavigationMenuProps,
   NavigationMenuUIProps,
 } from '../../types/navigationMenu';
+import { useAclRule } from '../../composables/useAclRule';
+import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
 const props = defineProps<NavigationMenuProps>();
 
@@ -79,8 +82,22 @@ const emit = defineEmits<NavigationMenuOutputs>();
 const { ui } = useUiDesign();
 const { t } = useI18n();
 const route = useRoute();
+const { isRuleAllowed } = useAclRule();
 
 const localUiNamespace = `${props.uiNamespace}.navigation-menu`;
+
+/** Whether the component is displayed, according to its ACL rule evaluated with its entity. */
+const isAllowedByAcl = useDisplayAcl(
+  () => props.acl,
+  () => props.entity
+);
+
+/**
+ * Navigation items displayed to the current user: an item whose ACL rule is refused is hidden.
+ */
+const visibleItems = computed(() =>
+  props.items.filter((item) => isRuleAllowed(item.acl, undefined))
+);
 
 /**
  * Compiles the activation regex of a navigation item.
@@ -104,7 +121,8 @@ function compileActiveRegex(item: NavigationMenuItem): RegExp | undefined {
 
 /**
  * Compiled activation regex of each navigation item, indexed by item id.
- * Computed from the items only, so that an invalid regex is reported once.
+ * Computed from the items only, not from the items visible to the user, so that an invalid regex is reported once,
+ * and not again whenever the ACL state of the user changes.
  */
 const activeRegexes = computed(() =>
   props.items.reduce<Record<string, RegExp | undefined>>(
@@ -132,13 +150,15 @@ function isItemActive(item: NavigationMenuItem, path: string): boolean {
  * Resolves the active tab path: the active item with the longest path.
  */
 const activeTabPath = computed(() => {
-  const sorted = [...props.items].sort((a, b) => b.path.length - a.path.length);
+  const sorted = [...visibleItems.value].sort(
+    (a, b) => b.path.length - a.path.length
+  );
   return sorted.find((item) => isItemActive(item, route.path))?.path;
 });
 
-const uiProps: NavigationMenuUIProps = {
+const uiProps = computed<NavigationMenuUIProps>(() => ({
   tabs: ui<LinPulsarQTabsProps>(localUiNamespace, 'q-tabs'),
-  routes: props.items.reduce((acc, item) => {
+  routes: visibleItems.value.reduce((acc, item) => {
     return {
       ...acc,
       [item.id]: ui<LinPulsarQRouteTabProps>(
@@ -147,7 +167,7 @@ const uiProps: NavigationMenuUIProps = {
       ),
     };
   }, {}),
-};
+}));
 
 /**
  * Watches for route changes and emits the active item.
@@ -155,7 +175,9 @@ const uiProps: NavigationMenuUIProps = {
 watch(
   activeTabPath,
   (activePath) => {
-    const selectedItem = props.items.find((item) => item.path === activePath);
+    const selectedItem = visibleItems.value.find(
+      (item) => item.path === activePath
+    );
     if (selectedItem) {
       emit('update:activeItem', selectedItem);
     }
