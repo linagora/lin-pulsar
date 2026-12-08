@@ -30,7 +30,17 @@
     class="row justify-center q-pa-md generic-details-page"
     data-cy="generic-details-page"
   >
-    <div class="col-12 col-md-10 col-lg-10">
+    <p
+      v-if="isAccessDenied"
+      class="col-12 col-md-10 col-lg-10 q-ma-none generic-details-page--access-denied"
+      data-cy="generic-details-page_access-denied"
+    >
+      {{ deniedMessage }}
+    </p>
+    <div
+      v-else
+      class="col-12 col-md-10 col-lg-10"
+    >
       <LinPulsarZoneRenderer
         :zone="`${instanceId}.header.before`"
         :entity="entity || {}"
@@ -203,7 +213,11 @@ import ButtonsCard from '../components/card/ButtonsCard.vue';
 import EntityDetailsCard from '../components/card/EntityDetailsCard.vue';
 import { useApiEndpointContext } from '../composables/useApiEndpointContext';
 import { useRoutePathContext } from '../composables/useRoutePathContext';
+import { useAclRule } from '../composables/useAclRule';
 import { useActionAcl } from '../composables/useActionAcl';
+import { validateActionAcl } from '../services/aclService';
+import { useEntityAccessDenial } from '../composables/useEntityAccessDenial';
+import { isNotFoundOrDenied } from '../services/httpErrorService';
 import type { ModuleGenericDetailsPageOptions } from '../types/ModuleGenericDetailsPageOptions';
 
 const route = useRoute();
@@ -251,6 +265,35 @@ const isEditAllowed = computed(() => !!options.value.editPath && can('edit'));
  * entity.
  */
 const isActionsAllowed = computed(() => can('actions'));
+
+const { isRuleAllowed } = useAclRule();
+const { denyAccess, isAccessDenied, deniedMessage } = useEntityAccessDenial(
+  i18nScope.value
+);
+
+/**
+ * Rule deciding whether the loaded entity can be displayed. It is only read from an explicit `view` key: the array form
+ * and the `default` rule of the ACL apply to the actions only.
+ */
+const viewRule = computed(() => {
+  const acl = options.value.acl;
+  return Array.isArray(acl) ? undefined : acl?.view;
+});
+
+/**
+ * Whether the loaded entity can be displayed: the ACL of the page is valid and its `view` rule is allowed. An invalid
+ * ACL, such as a string, refuses the entity as it refuses every action of the page (`validateActionAcl`), instead of
+ * being read as no `view` rule.
+ * @param loadedEntity - The loaded entity, given to the `view` rule.
+ * @returns Whether the entity can be displayed.
+ */
+function isViewAllowed(loadedEntity: Record<string, unknown>): boolean {
+  return (
+    validateActionAcl(options.value.acl) &&
+    isRuleAllowed(viewRule.value, loadedEntity)
+  );
+}
+
 const isLoading = ref<boolean>(false);
 let eventSubscription: Subscription;
 // A load may end after the page is left (another entity, another module): it must then neither notify nor navigate.
@@ -264,19 +307,29 @@ const uiProps = computed(() => ({
 }));
 
 /**
- * Loads the entity data based on the route identifier. On failure, notifies the user and navigates
- * back, unless the page was left meanwhile.
+ * Loads the entity data based on the route identifier. When the entity is not found, its access is denied by the API,
+ * or `isViewAllowed` refuses it, denies the access (`useEntityAccessDenial`): the page displays the denial and is
+ * replaced with the landing route of the user, unless it is that route itself. On another failure, notifies the user
+ * and navigates back. When the page was left meanwhile, nothing is notified nor navigated, and the `view` rule is not
+ * evaluated. The `view` rule is evaluated outside the load: an error it throws is a bug, not a load failure, and
+ * propagates.
  */
 async function loadData() {
   isLoading.value = true;
+  let loadedEntity: Record<string, unknown>;
   try {
-    entity.value = await getEntityById<Record<string, unknown>>(
+    loadedEntity = await getEntityById<Record<string, unknown>>(
       instanceId.value,
       entityId.value,
       apiEndpointContext.value
     );
-  } catch {
+  } catch (error) {
     if (isUnmounted) {
+      return;
+    }
+
+    if (isNotFoundOrDenied(error)) {
+      denyAccess();
       return;
     }
 
@@ -285,8 +338,20 @@ async function loadData() {
       message: t('error'),
     });
     goBack();
+    return;
   } finally {
     isLoading.value = false;
+  }
+
+  // The options follow the current route: once the page is left, they are those of another module, if any.
+  if (isUnmounted) {
+    return;
+  }
+
+  if (isViewAllowed(loadedEntity)) {
+    entity.value = loadedEntity;
+  } else {
+    denyAccess();
   }
 }
 

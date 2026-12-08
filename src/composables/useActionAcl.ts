@@ -28,7 +28,7 @@ import type { AclConfig } from '@linagora/lin-pulsar-core';
 import { useLinPulsarAcl } from '@linagora/lin-pulsar-core';
 import type { MaybeRefOrGetter } from 'vue';
 import { toValue } from 'vue';
-import { toAclEntity, isActionAcl } from '../services/aclService';
+import { toAclEntity, validateActionAcl } from '../services/aclService';
 
 /**
  * Evaluates the ACL of the actions of a component, given either as a rule applied to all its actions or as a rule per
@@ -67,10 +67,7 @@ export function useActionAcl(
       }
 
       const actionAcl = toValue(acl);
-      if (actionAcl != null && !isActionAcl(actionAcl)) {
-        console.error(
-          `[LinPulsar] Invalid ACL of the actions, a rule or an object of rules is expected: ${JSON.stringify(actionAcl)}`
-        );
+      if (!validateActionAcl(actionAcl)) {
         return false;
       }
       return isActionAllowed(actionAcl, type, toAclEntity(actionEntity));

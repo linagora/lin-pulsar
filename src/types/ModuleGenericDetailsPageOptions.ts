@@ -147,11 +147,14 @@ export interface ModuleGenericDetailsPageOptions extends ModulePageOptions {
   reloadDetailsOn?: string[];
 
   /**
-   * Optional ACL of the actions of the page, evaluated with the loaded entity: either a rule applied to all its
-   * actions, or a rule per ACL type. ACL types: `edit` (edit button, displayed only with `editPath`) and `actions`
-   * (components of the `header.actions` zone; the back button stays displayed). Actions are displayed only when
-   * `enableActions` is enabled too. The access to the page itself is set by the `acl` of the module. No ACL allows
-   * every action.
+   * Optional ACL of the page, evaluated with the loaded entity: either a rule applied to all its actions, or a rule per
+   * ACL type. ACL types: `edit` (edit button, displayed only with `editPath`), `actions` (components of the
+   * `header.actions` zone; the back button stays displayed) and `view` (display of the loaded entity). Actions are
+   * displayed only when `enableActions` is enabled too. No ACL allows every action.
+   *
+   * `view` is only read from an explicit key: the array form and `default` never apply to it. When it is refused, as
+   * when the API answers 404 or 403, the user is notified (`notFoundOrAccessDenied` message) and redirected to their
+   * landing route. The access to the page before its entity is loaded is set by the `acl` of the module.
    */
   acl?: AclConfig;
 }
