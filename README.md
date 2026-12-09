@@ -277,6 +277,8 @@ Breaking changes come with a migration guide:
 
 - [`0.2.x` → `0.3.0`](./docs/migrations/0.2.X-0.3.0.md): renaming from `linid-catalog-ui` (`catalogUI`) to
   `@linagora/lin-pulsar` (`LinPulsar`)
+- [`0.3.x` → `0.4.0`](./docs/migrations/0.3.X-0.4.0.md): ACL of the components and pages, with
+  `@linagora/lin-pulsar-core` `0.1.16`
 
 ---
 
