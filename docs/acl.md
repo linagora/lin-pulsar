@@ -124,7 +124,7 @@ not wait.
 
 | Component                            | ACL types                            | Controlled elements                                                                                                                           |
 | ------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GenericTablePage` (`options.acl`)   | `create`, `see`                      | Create button (`enableActions`), see button of each row (`enableSeeButton`), evaluated with the row                                           |
+| `GenericTablePage` (`options.acl`)   | `create`, `see`                      | Create button (`enableActions` and `creationPagePath`), see button of each row (`enableSeeButton`), evaluated with the row                    |
 | `GenericDetailsPage` (`options.acl`) | `view` (explicit), `edit`, `actions` | Display of the loaded entity, edit button (`editPath`), components of the `header.actions` zone; the actions wait for the entity to be loaded |
 | `GenericEditableTableCard`           | `create`, `update`, `delete`         | Add button, edit and delete buttons of the rows (`readOnly`, `endpoints`); the actions column is not appended when no row action is left      |
 | `GenericSortableListCard`            | `create`, `update`, `delete`         | Add button, edit buttons and reordering, delete buttons; the save button needs `update` or `delete`                                           |

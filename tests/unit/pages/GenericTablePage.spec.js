@@ -894,5 +894,17 @@ describe('Test component: GenericTablePage', () => {
 
       expect(wrapper.vm.isSeeAllowed(row)).toBe(false);
     });
+
+    it.each([
+      ['no ACL', undefined],
+      ['an allowed rule', ['allowed']],
+    ])(
+      'should hide the create button without creation page path, with %s',
+      (_, acl) => {
+        wrapper = mountWithAcl(acl, { creationPagePath: undefined });
+
+        expect(wrapper.vm.isCreateAllowed).toBe(false);
+      }
+    );
   });
 });
