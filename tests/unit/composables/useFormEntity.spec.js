@@ -23,9 +23,24 @@
  * General Public License version 3 and <http://www.linagora.com/licenses/> for the Additional Terms applicable to the
  * LinOpenFactory software.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ref, toRaw } from 'vue';
 import { useFormEntity } from '../../../src/composables/useFormEntity';
+
+/**
+ * Refuses the rules containing `refused`, and the rules containing `needsName` evaluated with an entity without
+ * `name`.
+ */
+const mockIsAllowed = vi.fn(
+  (rule, entity) =>
+    !rule?.includes('refused') &&
+    (!rule?.includes('needsName') || entity?.name != null)
+);
+
+vi.mock('@linagora/lin-pulsar-core', async () => ({
+  ...(await vi.importActual('@linagora/lin-pulsar-core')),
+  useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
+}));
 
 /**
  * Builds the definition of a field.
@@ -151,6 +166,46 @@ describe('Test composable: useFormEntity', () => {
       const { entity } = useFormEntity(() => [field('codes')]);
 
       expect(entity.value).toEqual({ codes: [] });
+    });
+  });
+
+  describe('Test ACL', () => {
+    it('should leave out a TextList field hidden by its ACL rule', () => {
+      const entity = { name: 'entity-name' };
+
+      expect(
+        toRaw(setEntity(entity, [{ ...field('codes'), acl: ['refused'] }]))
+      ).toBe(entity);
+    });
+
+    it('should keep the value of a hidden TextList field as it is', () => {
+      expect(
+        setEntity({ codes: 'A' }, [{ ...field('codes'), acl: ['refused'] }])
+      ).toEqual({ codes: 'A' });
+    });
+
+    it('should initialize the displayed fields only', () => {
+      expect(
+        setEntity({}, [
+          field('codes'),
+          { ...field('aliases'), acl: ['refused'] },
+        ])
+      ).toEqual({ codes: [] });
+    });
+
+    it('should evaluate the ACL rule with the entity being set', () => {
+      const { entity } = useFormEntity([
+        { ...field('codes'), acl: ['needsName'] },
+      ]);
+
+      expect(entity.value).toEqual({});
+
+      entity.value = { name: 'entity-name' };
+
+      expect(entity.value).toEqual({ name: 'entity-name', codes: [] });
+      expect(mockIsAllowed).toHaveBeenLastCalledWith(['needsName'], {
+        name: 'entity-name',
+      });
     });
   });
 });

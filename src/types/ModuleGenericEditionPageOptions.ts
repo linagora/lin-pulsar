@@ -25,6 +25,7 @@
  */
 
 import type {
+  AclRule,
   LinPulsarAttributeConfiguration,
   LinPulsarQCardProps,
   LinPulsarQCardSectionProps,
@@ -45,6 +46,14 @@ export interface ModuleGenericEditionPageOptions extends ModulePageOptions {
    * Defines how fields are grouped and ordered in the forms.
    */
   formSections: FormSection[];
+
+  /**
+   * Optional ACL rule deciding whether the loaded entity can be edited, evaluated with it. When it is refused, the page
+   * displays the `editionDenied` message instead of its form, notifies it, and sends the user back to the parent path,
+   * rendered with the loaded entity.
+   * The access to the page before its entity is loaded is set by the `acl` of the module.
+   */
+  acl?: AclRule;
 }
 
 /**

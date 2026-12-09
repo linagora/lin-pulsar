@@ -30,6 +30,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GenericEditionPage from '../../../src/pages/GenericEditionPage.vue';
 
 const mockRoute = {
+  path: '/page/entity-123/edit',
   meta: {
     instanceId: 'test-instance-id',
   },
@@ -43,6 +44,10 @@ const mockRoute = {
 
 const mockNotify = vi.fn();
 const mockRouterPush = vi.fn();
+const mockRouterReplace = vi.fn();
+const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+let mockLandingRoute = '/landing';
+const mockTranslateOrDefault = vi.fn((defaultValue) => defaultValue);
 const mockRenderString = vi.fn((value, context) =>
   value
     .replace('{{ entity.id }}', context.entity?.id || '')
@@ -88,6 +93,10 @@ vi.mock('@linagora/lin-pulsar-core', async () => {
   return {
     getNestedValue,
     setNestedValue,
+    useLinPulsarAcl: () => ({
+      isAllowed: mockIsAllowed,
+      resolveRedirect: () => mockLandingRoute,
+    }),
     LinPulsarZoneRenderer: {
       template: '<div />',
     },
@@ -103,6 +112,7 @@ vi.mock('@linagora/lin-pulsar-core', async () => {
     useScopedI18n: () => ({
       t: vi.fn((v) => v),
       te: vi.fn(() => false),
+      translateOrDefault: mockTranslateOrDefault,
     }),
     useNotify: () => ({
       Notify: mockNotify,
@@ -120,6 +130,8 @@ vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
   useRouter: () => ({
     push: mockRouterPush,
+    replace: mockRouterReplace,
+    resolve: (to) => ({ path: to }),
   }),
 }));
 
@@ -150,7 +162,10 @@ describe('Test component: GenericEditionPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Restores the implementation of the ACL mock, which a test can override.
+    mockIsAllowed.mockReset();
     mockModuleOptions = createModuleOptions();
+    mockLandingRoute = '/landing';
 
     wrapper = mountPage();
   });
@@ -237,6 +252,60 @@ describe('Test component: GenericEditionPage', () => {
       expect(wrapper.vm.isLoading).toBe(false);
     });
 
+    it.each([404, 403])(
+      'should display the denial, notify it and redirect to the landing route when the API answers %s',
+      async (status) => {
+        vi.mocked(getEntityById).mockRejectedValueOnce(
+          Object.assign(new Error(`HTTP ${status}`), { response: { status } })
+        );
+
+        await wrapper.vm.loadData();
+
+        expect(wrapper.vm.isAccessDenied).toBe(true);
+        expect(wrapper.vm.isEditionDenied).toBe(false);
+        expect(mockTranslateOrDefault).toHaveBeenCalledWith(
+          'error',
+          'notFoundOrAccessDenied'
+        );
+        expect(mockNotify).toHaveBeenCalledWith({
+          type: 'negative',
+          message: 'error',
+        });
+        expect(mockRouterReplace).toHaveBeenCalledWith('/landing');
+        expect(mockRouterPush).not.toHaveBeenCalled();
+        expect(wrapper.vm.isLoading).toBe(false);
+      }
+    );
+
+    it('should stay on the page and display the denial when the landing route is the page itself', async () => {
+      mockLandingRoute = mockRoute.path;
+      vi.mocked(getEntityById).mockRejectedValueOnce(
+        Object.assign(new Error('HTTP 404'), { response: { status: 404 } })
+      );
+
+      await wrapper.vm.loadData();
+
+      expect(wrapper.vm.isAccessDenied).toBe(true);
+      expect(mockRouterReplace).not.toHaveBeenCalled();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+    });
+
+    it('should notify a load error and navigate back on another HTTP error', async () => {
+      vi.mocked(getEntityById).mockRejectedValueOnce(
+        Object.assign(new Error('HTTP 500'), { response: { status: 500 } })
+      );
+
+      await wrapper.vm.loadData();
+
+      expect(wrapper.vm.isAccessDenied).toBe(false);
+      expect(mockNotify).toHaveBeenCalledWith({
+        type: 'negative',
+        message: 'error',
+      });
+      expect(mockRouterPush).toHaveBeenCalledWith('/page/entity-123');
+      expect(mockRouterReplace).not.toHaveBeenCalled();
+    });
+
     it('should neither notify nor navigate when the load fails after the page is left', async () => {
       let rejectLoad;
       vi.mocked(getEntityById).mockReturnValueOnce(
@@ -253,6 +322,99 @@ describe('Test component: GenericEditionPage', () => {
 
       expect(mockNotify).not.toHaveBeenCalled();
       expect(mockRouterPush).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Test function: loadData - acl rule', () => {
+    beforeEach(async () => {
+      await flushPromises();
+      vi.clearAllMocks();
+    });
+
+    it('should display the denial instead of the form, notify and replace the page with the parent path rendered with the loaded entity when the acl rule is refused', async () => {
+      mockModuleOptions.acl = ['refused'];
+      wrapper = mountPage();
+      await flushPromises();
+
+      expect(mockIsAllowed).toHaveBeenCalledWith(['refused'], mockEntity);
+      expect(wrapper.vm.entity).not.toEqual(mockEntity);
+      expect(wrapper.vm.isEditionDenied).toBe(true);
+      expect(wrapper.vm.editionDeniedMessage).toBe('error');
+      expect(mockTranslateOrDefault).toHaveBeenCalledWith(
+        'error',
+        'editionDenied'
+      );
+      expect(mockNotify).toHaveBeenCalledWith({
+        type: 'negative',
+        message: 'error',
+      });
+      expect(mockRouterReplace).toHaveBeenCalledWith('/page/entity-123');
+      expect(mockRouterPush).not.toHaveBeenCalled();
+    });
+
+    it('should refuse an acl option that is not an array, instead of reading it as no rule', async () => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      mockModuleOptions.acl = { default: ['allowed'] };
+      wrapper = mountPage();
+      await flushPromises();
+
+      expect(mockIsAllowed).not.toHaveBeenCalledWith(
+        mockModuleOptions.acl,
+        expect.anything()
+      );
+      expect(consoleError).toHaveBeenCalled();
+      expect(wrapper.vm.entity).not.toEqual(mockEntity);
+      expect(wrapper.vm.isEditionDenied).toBe(true);
+      expect(mockRouterReplace).toHaveBeenCalledWith('/page/entity-123');
+      consoleError.mockRestore();
+    });
+
+    it('should let an error thrown by the acl rule propagate instead of notifying a load error', async () => {
+      const aclError = new Error('ACL function failed');
+      mockIsAllowed.mockImplementationOnce(() => {
+        throw aclError;
+      });
+
+      await expect(wrapper.vm.loadData()).rejects.toBe(aclError);
+
+      expect(mockNotify).not.toHaveBeenCalled();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      expect(mockRouterReplace).not.toHaveBeenCalled();
+      expect(wrapper.vm.isLoading).toBe(false);
+    });
+
+    it('should edit the entity when the acl rule is allowed', async () => {
+      mockModuleOptions.acl = ['allowed'];
+      wrapper = mountPage();
+      await flushPromises();
+
+      expect(wrapper.vm.entity).toEqual(mockEntity);
+      expect(wrapper.vm.isEditionDenied).toBe(false);
+      expect(mockRouterReplace).not.toHaveBeenCalled();
+    });
+
+    it('should neither evaluate the acl rule nor redirect when the page was left during the load', async () => {
+      mockModuleOptions.acl = ['refused'];
+      let resolveLoad;
+      vi.mocked(getEntityById).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveLoad = resolve;
+        })
+      );
+      wrapper = mountPage();
+
+      wrapper.unmount();
+      resolveLoad(mockEntity);
+      await flushPromises();
+
+      expect(mockIsAllowed).not.toHaveBeenCalledWith(
+        ['refused'],
+        expect.anything()
+      );
+      expect(mockNotify).not.toHaveBeenCalled();
+      expect(mockRouterReplace).not.toHaveBeenCalled();
     });
   });
 
@@ -357,6 +519,74 @@ describe('Test component: GenericEditionPage', () => {
       wrapper.vm.goBack();
 
       expect(mockRouterPush).toHaveBeenCalledWith('/groups/group%2F1/members');
+    });
+  });
+
+  describe('Test computed: displayedFormSections', () => {
+    it('should not render a section whose fields are all refused', () => {
+      mockModuleOptions.formSections.push({
+        id: 'admin',
+        fields: [
+          { name: 'role', acl: ['refused'] },
+          { name: 'level', acl: ['refused'] },
+        ],
+      });
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+      ]);
+    });
+
+    it('should render a section holding at least one allowed field', () => {
+      mockModuleOptions.formSections.push({
+        id: 'admin',
+        fields: [{ name: 'role', acl: ['refused'] }, { name: 'level' }],
+      });
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+        'admin',
+      ]);
+    });
+
+    it('should render a section without fields', () => {
+      mockModuleOptions.formSections.push({ id: 'empty', fields: [] });
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+        'empty',
+      ]);
+    });
+
+    it('should evaluate the attribute ACL rules with the loaded entity', async () => {
+      mockModuleOptions.formSections.push({
+        id: 'admin',
+        fields: [{ name: 'role', acl: ['refusedWithoutId'] }],
+      });
+      mockIsAllowed.mockImplementation(
+        (acl, entity) => !acl?.includes('refusedWithoutId') || !!entity.id
+      );
+
+      wrapper = mountPage();
+
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+      ]);
+      await flushPromises();
+      expect(wrapper.vm.displayedFormSections.map(({ id }) => id)).toEqual([
+        'identity',
+        'admin',
+      ]);
+      expect(mockIsAllowed).toHaveBeenCalledWith(
+        ['refusedWithoutId'],
+        mockEntity
+      );
     });
   });
 });

@@ -142,6 +142,10 @@ export default defineConfig({
           __dirname,
           'src/federation/details-page-i18n.ts'
         ),
+        './EditionPageI18n': resolve(
+          __dirname,
+          'src/federation/edition-page-i18n.ts'
+        ),
         './LifecycleI18n': resolve(
           __dirname,
           'src/federation/lifecycle-i18n.ts'

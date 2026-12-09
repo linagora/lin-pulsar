@@ -29,6 +29,7 @@ import { getNestedValue, setNestedValue } from '@linagora/lin-pulsar-core';
 import type { MaybeRefOrGetter, WritableComputedRef } from 'vue';
 import { computed, ref, toValue } from 'vue';
 import { toTextList } from '../services/fieldValueService';
+import { useAclRule } from './useAclRule';
 
 /**
  * Keeps the value as it is: the initial value of the inputs that need none.
@@ -67,11 +68,15 @@ function initializeFieldValues(
 }
 
 /**
- * Holds the entity of a form, so that every entity it holds carries the initial value of the fields that need one: the
- * attribute of a `TextList` field is written as the list of strings the field shows, an empty list when it is absent
- * or `null`, so that a request sends that list even when the field is left untouched. The fields themselves only write
- * the entity when the user changes it: written on their mount, each field would emit a copy of the same entity, and
- * only the copy of the last one would be kept.
+ * Holds the entity of a form, so that every entity it holds carries the initial value of the displayed fields that
+ * need one: the attribute of a `TextList` field is written as the list of strings the field shows, an empty list when
+ * it is absent or `null`, so that a request sends that list even when the field is left untouched. The fields themselves
+ * only write the entity when the user changes it: written on their mount, each field would emit a copy of the same
+ * entity, and only the copy of the last one would be kept.
+ *
+ * A field hidden by the ACL rule of its configuration (`acl`), evaluated with the entity being set, is left as it is:
+ * the form does not send a value that the user has not seen. Its rule is evaluated again at each write, so that a field
+ * displayed after a change of the entity gets its initial value with that change.
  *
  * The initial values are written by the setter of the entity, so that no write skips them, whether the value comes from
  * outside the form (an opening, a loaded entity, a merged event) or from one of its fields through `v-model:entity`.
@@ -87,11 +92,16 @@ export function useFormEntity(
    */
   entity: WritableComputedRef<Record<string, unknown>>;
 } {
+  const { isRuleAllowed } = useAclRule();
   const state = ref<Record<string, unknown>>({});
   const entity = computed({
     get: () => state.value,
     set: (value: Record<string, unknown>) => {
-      state.value = initializeFieldValues(value, toValue(fields));
+      const displayedFields = toValue(fields).filter((field) =>
+        isRuleAllowed(field.acl, value)
+      );
+
+      state.value = initializeFieldValues(value, displayedFields);
     },
   });
 
