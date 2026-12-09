@@ -255,8 +255,13 @@ const options = computed(
 
 const { can } = useActionAcl(() => options.value.acl, undefined);
 
-/** Whether the create button is displayed, according to the `create` ACL, evaluated without entity. */
-const isCreateAllowed = computed(() => can('create'));
+/**
+ * Whether the create button is displayed: a creation page path is set and the `create` ACL is allowed, evaluated
+ * without entity.
+ */
+const isCreateAllowed = computed(
+  () => !!options.value.creationPagePath && can('create')
+);
 
 /**
  * Whether the see button of a row is displayed: it is not disabled by `enableSeeButton` and the `see` ACL is allowed
@@ -272,7 +277,7 @@ function isSeeAllowed(row: Record<string, unknown>): boolean {
  * Nunjucks template with the parameters of the current route (`params`) and the current query
  * string (`query`) as context, so a nested resource can build it from its parent identifier
  * (e.g. `"/structures/{{ params.structureId }}/hierarchies/new"`); a plain path is used as is.
- * Undefined when no `creationPagePath` is configured, the button then having no link.
+ * Undefined when no `creationPagePath` is configured, the button not being rendered in that case.
  */
 const creationRoute = computed(() =>
   options.value.creationPagePath

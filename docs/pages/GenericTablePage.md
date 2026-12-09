@@ -35,7 +35,7 @@ interface ModuleGenericTablePageOptions {
   defaultSort?: GenericTableDefaultSort;
   enableActions: boolean;
   enableSeeButton?: boolean;
-  creationPagePath: string;
+  creationPagePath?: string;
   keepQueryParams?: string[];
   filters?: LinPulsarFilter[];
   reloadTableOn?: string[];
@@ -50,18 +50,18 @@ interface GenericTableDefaultSort {
 
 ### **Options**
 
-| Option             | Type                      | Description                                                                                                                                |
-| ------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `idKey`            | `string`                  | Key used to identify each row and build detail routes                                                                                      |
-| `columns`          | `GenericTableColumn[]`    | Table column definitions (extends Quasar QTableColumn with formatting options)                                                             |
-| `defaultSort`      | `GenericTableDefaultSort` | Optional. Initial sort of the table, kept until the user sorts a column. Without it, no `sort` parameter is sent (see [Sorting](#sorting)) |
-| `enableActions`    | `boolean`                 | Enables or disables the actions card above the table                                                                                       |
-| `enableSeeButton`  | `boolean`                 | Optional. Shows the per-row "see" button unless explicitly set to `false`                                                                  |
-| `creationPagePath` | `string`                  | Route path used for the "create" button navigation. Supports Nunjucks template interpolation with the `params` and `query` variables       |
-| `keepQueryParams`  | `string[]`                | Optional. URL query parameter keys to preserve as-is when the active filters are synced to the URL                                         |
-| `filters`          | `LinPulsarFilter[]`       | Optional. Filter definitions rendered by `LinPulsarSmartFilter`. Omitted or empty disables the smart filter                                |
-| `reloadTableOn`    | `string[]`                | Optional. UI event keys (from the `uiEventSubject` bus) triggering a reload of the table data (see [Data Loading](#data-loading))          |
-| `acl`              | `AclConfig`               | Optional. ACL of the actions of the page (see [Access control](#access-control))                                                           |
+| Option             | Type                      | Description                                                                                                                                                                      |
+| ------------------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `idKey`            | `string`                  | Key used to identify each row and build detail routes                                                                                                                            |
+| `columns`          | `GenericTableColumn[]`    | Table column definitions (extends Quasar QTableColumn with formatting options)                                                                                                   |
+| `defaultSort`      | `GenericTableDefaultSort` | Optional. Initial sort of the table, kept until the user sorts a column. Without it, no `sort` parameter is sent (see [Sorting](#sorting))                                       |
+| `enableActions`    | `boolean`                 | Enables or disables the actions card above the table                                                                                                                             |
+| `enableSeeButton`  | `boolean`                 | Optional. Shows the per-row "see" button unless explicitly set to `false`                                                                                                        |
+| `creationPagePath` | `string`                  | Optional. Route path used for the "create" button navigation, which is not rendered without it. Supports Nunjucks template interpolation with the `params` and `query` variables |
+| `keepQueryParams`  | `string[]`                | Optional. URL query parameter keys to preserve as-is when the active filters are synced to the URL                                                                               |
+| `filters`          | `LinPulsarFilter[]`       | Optional. Filter definitions rendered by `LinPulsarSmartFilter`. Omitted or empty disables the smart filter                                                                      |
+| `reloadTableOn`    | `string[]`                | Optional. UI event keys (from the `uiEventSubject` bus) triggering a reload of the table data (see [Data Loading](#data-loading))                                                |
+| `acl`              | `AclConfig`               | Optional. ACL of the actions of the page (see [Access control](#access-control))                                                                                                 |
 
 ---
 
@@ -70,10 +70,10 @@ interface GenericTableDefaultSort {
 The `acl` option restricts the actions of the page (see [ACL](../acl.md)). It is either a rule applied to all the
 actions, or a rule per ACL type:
 
-| ACL type | Controlled element                                          | Evaluated with |
-| -------- | ----------------------------------------------------------- | -------------- |
-| `create` | Create button, rendered with `enableActions`                | no entity      |
-| `see`    | See button of each row, unless `enableSeeButton` is `false` | the row        |
+| ACL type | Controlled element                                                  | Evaluated with |
+| -------- | ------------------------------------------------------------------- | -------------- |
+| `create` | Create button, rendered with `enableActions` and `creationPagePath` | no entity      |
+| `see`    | See button of each row, unless `enableSeeButton` is `false`         | the row        |
 
 ```json
 {
@@ -158,7 +158,7 @@ Includes:
 
 - `ButtonsCard` (local `LinPulsar` component, directly imported)
 - Extension zone for additional buttons, rendered via `LinPulsarZoneRenderer` (Module Federation)
-- A default **Create button**, hidden when the `create` ACL is refused
+- A default **Create button**, rendered when `creationPagePath` is set and hidden when the `create` ACL is refused
 
 #### **Create button behavior**
 

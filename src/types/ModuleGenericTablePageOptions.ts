@@ -114,14 +114,14 @@ export interface ModuleGenericTablePageOptions extends ModulePageOptions {
   /**
    * Route path used by the creation action.
    *
-   * When the creation button is clicked, the user is redirected to this path.
+   * When set, the page renders a create button redirecting to this path; without it, the page has no create button.
    * This should correspond to a valid route exposed by the module.
    *
    * Supports Nunjucks template interpolation with a `params` variable holding the parameters of the
    * current route and a `query` variable holding the current query string (e.g.
    * `"/structures/{{ params.structureId }}/hierarchies/new"`); a plain path is used as is.
    */
-  creationPagePath: string;
+  creationPagePath?: string;
 
   /**
    * URL query parameter keys to preserve when filter state is synced to the URL.
@@ -153,8 +153,9 @@ export interface ModuleGenericTablePageOptions extends ModulePageOptions {
   /**
    * Optional ACL of the actions of the page: either a rule applied to all its actions, or a rule per ACL type. ACL
    * types: `create` (create button, evaluated without entity) and `see` (see button of the rows, evaluated with the
-   * row). An action is displayed only when its option allows it too (`enableActions`, `enableSeeButton`). The access
-   * to the page itself is set by the `acl` of the module. No ACL allows every action.
+   * row). An action is displayed only when its options allow it too (`enableActions` and `creationPagePath` for the
+   * create button, `enableSeeButton` for the see button). The access to the page itself is set by the `acl` of the
+   * module. No ACL allows every action.
    */
   acl?: AclConfig;
 }
