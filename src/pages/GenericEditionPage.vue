@@ -30,7 +30,24 @@
     class="row justify-center q-pa-md generic-edition-page"
     data-cy="generic-edition-page"
   >
-    <div class="col-12 col-md-10 col-lg-10">
+    <p
+      v-if="isAccessDenied"
+      class="col-12 col-md-10 col-lg-10 q-ma-none generic-edition-page--access-denied"
+      data-cy="generic-edition-page_access-denied"
+    >
+      {{ deniedMessage }}
+    </p>
+    <p
+      v-else-if="isEditionDenied"
+      class="col-12 col-md-10 col-lg-10 q-ma-none generic-edition-page--edition-denied"
+      data-cy="generic-edition-page_edition-denied"
+    >
+      {{ editionDeniedMessage }}
+    </p>
+    <div
+      v-else
+      class="col-12 col-md-10 col-lg-10"
+    >
       <LinPulsarZoneRenderer
         :zone="`${instanceId}.header.before`"
         :instance-id="instanceId"
@@ -106,6 +123,7 @@
       >
         <q-card
           v-for="formSection in options.formSections"
+          v-show="displayedFormSections.includes(formSection)"
           v-bind="uiProps.card[formSection.id]"
           :key="formSection.id"
           :data-cy="`form-section-card_${formSection.id}`"
@@ -209,6 +227,10 @@ import { useRoute, useRouter } from 'vue-router';
 import ButtonsCard from '../components/card/ButtonsCard.vue';
 import EntityAttributeField from '../components/field/EntityAttributeField.vue';
 import { useApiEndpointContext } from '../composables/useApiEndpointContext';
+import { useAclRule } from '../composables/useAclRule';
+import { useAttributeAcl } from '../composables/useAttributeAcl';
+import { useEntityAccessDenial } from '../composables/useEntityAccessDenial';
+import { isNotFoundOrDenied } from '../services/httpErrorService';
 import { useFormEntity } from '../composables/useFormEntity';
 import { useRoutePathContext } from '../composables/useRoutePathContext';
 import type {
@@ -238,10 +260,39 @@ const isLoading = ref(false);
 // A load may end after the page is left (another entity, another module): it must then neither notify nor navigate.
 let isUnmounted = false;
 
-const { t, te } = useScopedI18n(i18nScope.value);
+const { t, te, translateOrDefault } = useScopedI18n(i18nScope.value);
 const { Notify } = useNotify();
 const { renderString } = useNunjucks();
 const { ui } = useUiDesign();
+const { isRuleAllowed } = useAclRule();
+const { isAttributeAllowed } = useAttributeAcl(entity);
+
+const { denyAccess, isAccessDenied, deniedMessage } = useEntityAccessDenial(
+  i18nScope.value
+);
+
+/**
+ * Whether the `acl` rule of the page refused the loaded entity: the page then displays `editionDeniedMessage` instead
+ * of its form.
+ */
+const isEditionDenied = ref(false);
+
+/** Message telling that the loaded entity cannot be edited, falling back to the `error` message. */
+const editionDeniedMessage = computed(() =>
+  translateOrDefault(t('error'), 'editionDenied')
+);
+
+/**
+ * Form sections displayed, in their configured order. A section whose fields are all refused by the ACL rule of their
+ * attribute is hidden, so that it leaves no empty card: its fields hide themselves, but not its card. It is hidden, not
+ * removed: the field components stay instantiated, so that they keep the values of their attributes consistent, such
+ * as the selection of a dynamic list dropped when its route changes.
+ */
+const displayedFormSections = computed(() =>
+  options.value.formSections.filter(
+    ({ fields }) => fields.length === 0 || fields.some(isAttributeAllowed)
+  )
+);
 
 const uiProps = computed(() =>
   options.value.formSections.reduce<GenericEditionPageUIProps>(
@@ -296,39 +347,73 @@ function save(): Promise<void> {
 }
 
 /**
- * Navigates back to the parent path.
+ * Renders the parent path of the page.
  *
- * The target path is built by rendering `parentPath` as a Nunjucks template with the edited entity
- * (`entity`), the parameters of the current route (`params`) and the current query string
- * (`query`) as context, so the redirect URL can reference any of them (e.g.
- * `"/groups/{{ query.groupId }}/members"` or `"/structures/{{ params.structureId }}/hierarchies"`).
+ * `parentPath` is rendered as a Nunjucks template with an entity (`entity`), the parameters of the
+ * current route (`params`) and the current query string (`query`) as context, so the path can
+ * reference any of them (e.g. `"/groups/{{ query.groupId }}/members"` or
+ * `"/structures/{{ params.structureId }}/hierarchies"`).
+ * @param state - The entity the path is rendered with.
+ * @returns The parent path.
+ */
+function renderParentPath(state: Record<string, unknown>): string {
+  return renderString(options.value.parentPath, {
+    entity: state,
+    ...routePathContext.value,
+  });
+}
+
+/**
+ * Navigates back to the parent path, rendered with the edited entity.
  *
  * This is also the post-save redirect, and it is reached with `entity` still empty when the initial
  * load failed.
  */
 function goBack() {
-  router.push(
-    renderString(options.value.parentPath, {
-      entity: entity.value ?? {},
-      ...routePathContext.value,
-    })
-  );
+  router.push(renderParentPath(entity.value ?? {}));
 }
 
 /**
- * Loads the entity data based on the route identifier. On failure, notifies the user and navigates back, unless the
- * page was left meanwhile.
+ * Denies the edition of the loaded entity: the page displays `editionDeniedMessage` instead of its form, so that
+ * nothing can be submitted while the navigation is pending or after the route guard cancelled it, the user is notified
+ * of it, and the page is replaced with the parent path, rendered with that entity: a user who cannot edit an entity can
+ * usually see it, and the parent page applies its own ACL.
+ * @param loadedEntity - The entity refused by the `acl` rule of the page.
+ */
+function denyEdition(loadedEntity: Record<string, unknown>) {
+  isEditionDenied.value = true;
+  Notify({
+    type: 'negative',
+    message: editionDeniedMessage.value,
+  });
+  router.replace(renderParentPath(loadedEntity));
+}
+
+/**
+ * Loads the entity data based on the route identifier. When the entity is not found or its access is denied by the API,
+ * denies the access (`useEntityAccessDenial`), as the details page does: the page displays the denial and is replaced
+ * with the landing route of the user, since its parent path may need the entity it could not load. On another failure,
+ * notifies the user and navigates back. When the `acl` rule of the page is refused for the loaded entity, denies its
+ * edition (`denyEdition`). When the page was left meanwhile, nothing is notified nor navigated, and the `acl` rule is
+ * not evaluated. The `acl` rule is evaluated outside the load: an error it throws is a bug, not a load failure, and
+ * propagates.
  */
 async function loadData() {
   isLoading.value = true;
+  let loadedEntity: Record<string, unknown>;
   try {
-    entity.value = await getEntityById<Record<string, unknown>>(
+    loadedEntity = await getEntityById<Record<string, unknown>>(
       instanceId.value,
       entityId.value,
       apiEndpointContext.value
     );
-  } catch {
+  } catch (error) {
     if (isUnmounted) {
+      return;
+    }
+
+    if (isNotFoundOrDenied(error)) {
+      denyAccess();
       return;
     }
 
@@ -337,8 +422,20 @@ async function loadData() {
       message: t('error'),
     });
     goBack();
+    return;
   } finally {
     isLoading.value = false;
+  }
+
+  // The options follow the current route: once the page is left, they are those of another module, if any.
+  if (isUnmounted) {
+    return;
+  }
+
+  if (isRuleAllowed(options.value.acl, loadedEntity)) {
+    entity.value = loadedEntity;
+  } else {
+    denyEdition(loadedEntity);
   }
 }
 
