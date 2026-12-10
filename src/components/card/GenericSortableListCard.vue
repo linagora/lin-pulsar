@@ -555,7 +555,22 @@ async function loadData() {
 }
 
 /**
- * Opens the form dialog used to create a new item.
+ * Order of a created item: after every stored item. The stored orders can have gaps, such as stored values like
+ * 5/10/15, or an item pending deletion: the count of the items would then give an order already taken. The stored
+ * items are the loaded ones, without the pending changes: the creation reloads the list, which discards them.
+ * @returns The order of the created item, 1 when no stored item has a numeric order.
+ */
+function nextStoredOrder(): number {
+  const lastOrder = initialItems.reduce((max, item) => {
+    const order = Number(item[props.orderKey]);
+    return Number.isFinite(order) ? Math.max(max, order) : max;
+  }, 0);
+
+  return lastOrder + 1;
+}
+
+/**
+ * Opens the form dialog used to create a new item, its order following every stored item (`nextStoredOrder`).
  */
 function openCreateDialog(): void {
   const initialFormData = props.formFields.reduce<Record<string, unknown>>(
@@ -572,7 +587,7 @@ function openCreateDialog(): void {
       }
       return acc;
     },
-    { [props.orderKey]: items.value.length + 1 }
+    { [props.orderKey]: nextStoredOrder() }
   );
 
   uiEventSubject.next({
