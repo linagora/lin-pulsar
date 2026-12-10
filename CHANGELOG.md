@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.3.17](https://github.com/linagora/lin-pulsar/compare/v0.3.16...v0.3.17) (2026-12-10)
+
+
+### Features
+
+* add the ACL composables of the components ([c4fc1b6](https://github.com/linagora/lin-pulsar/commit/c4fc1b6934a3f74ca9dfedd698f7244b835c8c08))
+* add the acl prop to the components with actions ([951ff49](https://github.com/linagora/lin-pulsar/commit/951ff49f001343efe00765fd44ecc3e0a48ac5c0))
+* add the acl prop to the components without actions ([c28f9a8](https://github.com/linagora/lin-pulsar/commit/c28f9a8c9fd61cba23178e3f01cb8b09b7fdb201))
+* filter the navigation menu items with their ACL ([097e3e9](https://github.com/linagora/lin-pulsar/commit/097e3e9dde05e5a042e726393927b34d8a67481b))
+* redirect from GenericDetailsPage when the entity is not found or denied ([92d1c6b](https://github.com/linagora/lin-pulsar/commit/92d1c6b819a5f8f517032418561cee103c927ef9))
+* redirect from GenericEditionPage when the entity is not found or denied ([0bca45c](https://github.com/linagora/lin-pulsar/commit/0bca45c5fecc868beffe35acb6592e0bb62960fb))
+
+
+### Bug Fixes
+
+* order a created item of GenericSortableListCard after the last stored order ([25ed47d](https://github.com/linagora/lin-pulsar/commit/25ed47d1a45d212dc270afaa04897f5f584c3704))
+* render the create button of GenericTablePage only with a creation page path ([444dcfa](https://github.com/linagora/lin-pulsar/commit/444dcfaaf7cc10989a231154f236b0b1eda437e4))
+
 ### [0.3.16](https://github.com/linagora/lin-pulsar/compare/v0.3.15...v0.3.16) (2026-12-02)
 
 
