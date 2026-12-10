@@ -574,6 +574,53 @@ describe('Test component: GenericSortableListCard', () => {
       expect(event.data.initialFormData).toEqual({ order: 1 });
     });
 
+    it('should set the initial order after the last stored order when the stored orders have gaps', async () => {
+      mockHttpGet.mockResolvedValue(
+        singlePageResponse([
+          { id: 'item-1', order: 5 },
+          { id: 'item-2', order: 10 },
+          { id: 'item-3', order: 15 },
+        ])
+      );
+      wrapper = mountComponent();
+      await flushPromises();
+
+      wrapper.vm.openCreateDialog();
+
+      const event = uiEventSubject.next.mock.calls[0][0];
+      expect(event.data.initialFormData).toEqual({ order: 16 });
+    });
+
+    it('should set the initial order after the items pending deletion, which the creation reloads', async () => {
+      mockHttpGet.mockResolvedValue(
+        singlePageResponse([
+          { id: 'item-1', order: 1 },
+          { id: 'item-2', order: 2 },
+        ])
+      );
+      wrapper = mountComponent();
+      await flushPromises();
+      wrapper.vm.deleteItemLocally({ id: 'item-2', order: 2 }, 1);
+
+      wrapper.vm.openCreateDialog();
+
+      const event = uiEventSubject.next.mock.calls[0][0];
+      expect(event.data.initialFormData).toEqual({ order: 3 });
+    });
+
+    it('should ignore the stored items without numeric order', async () => {
+      mockHttpGet.mockResolvedValue(
+        singlePageResponse([{ id: 'item-1', order: 'none' }, { id: 'item-2' }])
+      );
+      wrapper = mountComponent();
+      await flushPromises();
+
+      wrapper.vm.openCreateDialog();
+
+      const event = uiEventSubject.next.mock.calls[0][0];
+      expect(event.data.initialFormData).toEqual({ order: 1 });
+    });
+
     it('should prefill each field with the default value of its input settings', () => {
       wrapper = mountComponent({
         formFields: [
