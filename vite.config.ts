@@ -234,6 +234,10 @@ export default defineConfig({
           __dirname,
           'src/components/chip/EntityChip.vue'
         ),
+        './ColorLegend': resolve(
+          __dirname,
+          'src/components/legend/ColorLegend.vue'
+        ),
       },
       shared: {
         vue: {
