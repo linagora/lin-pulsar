@@ -51,6 +51,11 @@ value changes; entity edits that leave the rendered route unchanged do not trigg
 the current selection is cleared, since it belongs to a tree that no longer applies. A templated route must declare
 its `routeDependencies`: the field stays disabled and requests nothing while any of them is empty.
 
+Declaring them is the integrator's responsibility, as for
+[EntityAttributeDynamicListField](EntityAttributeDynamicListField.md): a field rendered before its entity is loaded
+renders a route reading an undeclared value without it (`/api/organizations//tree`), and that route changes once the
+entity is loaded. That change clears the stored value, whether the field is displayed or hidden by its `acl`.
+
 ---
 
 ## **📤 Events**
