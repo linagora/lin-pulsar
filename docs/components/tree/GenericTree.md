@@ -13,6 +13,7 @@ It renders a hierarchical tree from provided nodes, with per-type icon support, 
 - Support per-node-type styling (icons, labels) via the UI namespace
 - Support per-node-type contextual actions with dynamic icon support
 - Provide internationalized labels for empty states and actions
+- Support the lazy loading of the children, requested from the parent component on expansion
 
 ---
 
@@ -31,6 +32,8 @@ It renders a hierarchical tree from provided nodes, with per-type icon support, 
 | `filterMethod`  | `(node: QTreeNode, filter: string) => boolean` | No       | -       | Custom filter function applied to the tree when `searchEnabled` is `true`. Defaults to matching the translated node labels, ignoring case.                                                                                                                                                                                                                           |
 | `tickeable`     | `boolean`                                      | No       | -       | Enables checkbox selection mode for multi-node selection.                                                                                                                                                                                                                                                                                                            |
 | `ticked`        | `string[]`                                     | No       | -       | Array of selected node keys for checkbox mode (v-model:ticked).                                                                                                                                                                                                                                                                                                      |
+| `lazy`          | `boolean`                                      | No       | `false` | Loads the children lazily: every node whose key is not in `loadedKeys` is rendered expandable, and expanding it emits `lazy-load` (see [Lazy loading](#lazy-loading)).                                                                                                                                                                                               |
+| `loadedKeys`    | `string[]`                                     | No       | -       | Keys of the nodes whose children are loaded, used when `lazy` is `true`. A loaded node without children is rendered as a leaf.                                                                                                                                                                                                                                       |
 | `acl`           | `AclRule`                                      | No       | -       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                                                                                                                                                                                                         |
 | `entity`        | `unknown`                                      | No       | -       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one                                                                                                                                                                                                           |
 
@@ -38,11 +41,12 @@ It renders a hierarchical tree from provided nodes, with per-type icon support, 
 
 ## **Events**
 
-| Event             | Payload     | Description                                                                                                                         |
-| ----------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `update:selected` | `string`    | Emitted when the selected node changes. Used for `v-model:selected` two-way binding.                                                |
-| `update:ticked`   | `string[]`  | Emitted when checkbox selection changes. Used for `v-model:ticked`.                                                                 |
-| `click:{action}`  | `QTreeNode` | Emitted when the user clicks on an action in the context menu. `{action}` is the action name (e.g. `click:delete`, `click:rename`). |
+| Event             | Payload                  | Description                                                                                                                         |
+| ----------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `update:selected` | `string`                 | Emitted when the selected node changes. Used for `v-model:selected` two-way binding.                                                |
+| `update:ticked`   | `string[]`               | Emitted when checkbox selection changes. Used for `v-model:ticked`.                                                                 |
+| `click:{action}`  | `QTreeNode`              | Emitted when the user clicks on an action in the context menu. `{action}` is the action name (e.g. `click:delete`, `click:rename`). |
+| `lazy-load`       | `TreeLazyLoadRequest<T>` | Emitted, when `lazy` is `true`, when a node whose key is not in `loadedKeys` is expanded (see [Lazy loading](#lazy-loading)).       |
 
 Example:
 
@@ -172,6 +176,31 @@ the root of a hierarchy, that are not valid selection targets:
 ```ts
 const nodeTypes: TreeNodeType[] = [{ type: 'root', selectable: false }, { type: 'folder' }, { type: 'file' }];
 ```
+
+---
+
+## **Lazy loading**
+
+With `lazy` set to `true`, the tree only renders the nodes it is given, and requests the children of
+a node when it is first expanded. Every node whose key is not in `loadedKeys` is rendered expandable,
+even without children; expanding it shows the `q-tree` loading spinner and emits `lazy-load` with a
+`TreeLazyLoadRequest`:
+
+```typescript
+interface TreeLazyLoadRequest<T> {
+  node: TreeNode<T>; // the expanded node
+  done: () => void; // marks the node as loaded and unfolds it
+  fail: () => void; // marks the node as not loaded, so its next expansion emits lazy-load again
+}
+```
+
+The parent loads the children, adds them under the node in `nodes`, adds the node key to
+`loadedKeys`, then calls `done`; on failure it calls `fail`. The children are never handed to
+`q-tree` directly: `nodes` stays the only source of the tree, so it must be updated before `done` is
+called. `q-tree` keeps the load state of the nodes it has rendered: to reload the tree from its
+roots, the parent remounts it. The filter only applies to the loaded nodes. See
+[`GenericTreeCard`](../card/GenericTreeCard.md#lazy-loading) for a parent loading the children from
+an endpoint.
 
 ---
 
