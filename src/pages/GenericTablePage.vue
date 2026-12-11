@@ -499,7 +499,8 @@ function openRenameFavoriteDialog(favorite: LinPulsarFilterSet): void {
               name: trimmedFavoriteName,
             }),
           });
-          return;
+          // Rejecting keeps the form dialog open so that the user can pick another name.
+          throw new Error('Duplicate favorite name');
         }
 
         const storedFavorite = parseFavorite(
@@ -616,7 +617,8 @@ function openCreateFavoriteDialog(): void {
               name: trimmedFavoriteName,
             }),
           });
-          return;
+          // Rejecting keeps the form dialog open so that the user can pick another name.
+          throw new Error('Duplicate favorite name');
         }
 
         const favoriteId = generateUniqueFavoriteId();
