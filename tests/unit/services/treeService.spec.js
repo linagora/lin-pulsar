@@ -25,11 +25,28 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { toTreeNodes } from '../../../src/services/treeService';
+import { toTreeNode, toTreeNodes } from '../../../src/services/treeService';
 
 const keys = { idKey: 'id', parentIdKey: 'parentId', typeKey: 'type' };
 
 describe('Test service: treeService', () => {
+  describe('Test function: toTreeNode', () => {
+    it('should build a node without children from the configured identifier and type properties', () => {
+      const flatNode = { uuid: 7, kind: 'FOLDER', father: 'root' };
+
+      expect(toTreeNode(flatNode, { idKey: 'uuid', typeKey: 'kind' })).toEqual({
+        key: '7',
+        type: 'FOLDER',
+        value: flatNode,
+        nodes: [],
+      });
+    });
+
+    it('should default a missing type', () => {
+      expect(toTreeNode({ id: 'a' }, keys).type).toBe('');
+    });
+  });
+
   describe('Test function: toTreeNodes', () => {
     it('should nest the nodes under their parent and keep the API order', () => {
       const { roots } = toTreeNodes(
