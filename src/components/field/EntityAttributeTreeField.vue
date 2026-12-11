@@ -120,8 +120,8 @@ const isLoading = ref(false);
 const error = ref<string | null>(null);
 /**
  * The route the selection belongs to: the last route rendered with its dependencies, followed even while the field is
- * hidden by its ACL, so entity edits do not reload an unchanged route. `null` before the first route and after a failed
- * load.
+ * hidden by its ACL, so entity edits do not reload an unchanged route. It outlives the loads, a failed one included:
+ * `null` until the first route.
  */
 let requestedRoute: string | null = null;
 /** The route whose nodes are loaded or loading, `null` before the first load and after a failed one. */
@@ -216,7 +216,8 @@ watch(
 /**
  * Follows the rendered route once its dependencies are satisfied. The selection belongs to the route: it is dropped
  * when the route changes, even while the field is hidden by its ACL, so that the entity never holds a node of another
- * tree, unless the load of the previous route failed (see `loadNodes`). The nodes of the route are then loaded when the
+ * tree. A route reading the entity must therefore declare its `routeDependencies`: rendered with the entity not loaded
+ * yet, it would change once the entity is loaded and drop its value. The nodes of the route are then loaded when the
  * field is displayed (`loadNodesIfDisplayed`).
  */
 function followRoute() {
@@ -292,11 +293,8 @@ async function loadNodes(route: string): Promise<void> {
       return;
     }
 
-    // The failed route is forgotten, so the next trigger of the route watcher retries it. The
-    // selection is kept on the next route change, since no tree of the failed route was shown:
-    // an edition page renders the route with its empty entity before loading it, and that route
-    // usually fails; dropping the selection then would drop the value of the loaded entity.
-    requestedRoute = null;
+    // The nodes of the failed route are forgotten, so the next trigger of the route watcher, or
+    // the next display of the field, loads them again. The selection still belongs to the route.
     loadedRoute = null;
     nodes.value = [];
     error.value = t('validation.tree.fetchError');
@@ -307,13 +305,9 @@ async function loadNodes(route: string): Promise<void> {
   }
 }
 
-/**
- * Retries the failed load of the current route, which a static route cannot retrigger itself. The selection belongs to
- * the retried route again, so that a later route change drops it.
- */
+/** Retries the failed load of the current route, which a static route cannot retrigger itself. */
 function retry() {
-  requestedRoute = renderedRoute.value;
-  loadNodes(renderedRoute.value);
+  loadNodesIfDisplayed();
 }
 
 /**
