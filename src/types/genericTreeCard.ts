@@ -51,9 +51,27 @@ export interface GenericTreeCardProps extends CommonComponentProps {
   /**
    * Endpoint used to fetch the flat tree nodes (GET), defined as a Nunjucks template rendered with
    * a context containing `entity`. The endpoint must return a paginated response: every page is
-   * fetched until the last one, and the complete tree is built from the accumulated nodes.
+   * fetched until the last one, and the complete tree is built from the accumulated nodes. In lazy
+   * mode, it returns the roots instead: every node it returns is rendered as a root, whatever its
+   * parent.
    */
   url: string;
+
+  /**
+   * Loads the tree lazily: `url` returns the roots, and the children of a node are fetched
+   * through `childrenUrl` when it is first expanded.
+   * @default false
+   */
+  lazy?: boolean;
+
+  /**
+   * Endpoint used in lazy mode to fetch the children of an expanded node (GET), defined as a
+   * Nunjucks template rendered with a context containing `entity` and `parentIds` (the identifiers
+   * of the parents whose children are requested), for example
+   * `/units?parentId={{ parentIds | join('|') | urlencode }}`. The endpoint must return a paginated
+   * response: every page is fetched until the last one. Required when `lazy` is true.
+   */
+  childrenUrl?: string;
 
   /**
    * Name of the node property holding its unique identifier.
@@ -63,7 +81,8 @@ export interface GenericTreeCardProps extends CommonComponentProps {
 
   /**
    * Name of the node property holding the identifier of its parent node. Nodes without a parent,
-   * or whose parent is not part of the fetched nodes, are rendered as roots.
+   * or whose parent is not part of the fetched nodes, are rendered as roots. In lazy mode, the
+   * children are added under their parent, and a child whose parent is not in the tree is ignored.
    * @default 'parentId'
    */
   parentIdKey?: string;
@@ -75,7 +94,8 @@ export interface GenericTreeCardProps extends CommonComponentProps {
   typeKey?: string;
 
   /**
-   * Number of nodes fetched per page when loading the tree.
+   * Number of nodes fetched per page when loading the tree, or in lazy mode its roots or the
+   * children of a node.
    * @default 50
    */
   nodesQuerySize?: number;
@@ -102,7 +122,8 @@ export interface GenericTreeCardProps extends CommonComponentProps {
 
   /**
    * Event keys reloading the tree when they are emitted through the UI event subject, typically
-   * by components updating the displayed nodes from outside the card.
+   * by components updating the displayed nodes from outside the card. In lazy mode, a reload
+   * resets the tree to its roots.
    */
   reloadOn?: string[];
 
