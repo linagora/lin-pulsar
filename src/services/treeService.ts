@@ -47,6 +47,26 @@ export interface BuiltTree {
 }
 
 /**
+ * Builds a tree node, without children, from a flat node.
+ * @param flatNode - The flat node, typically fetched from a list endpoint.
+ * @param keys - The flat node properties holding the node identity.
+ * @param keys.idKey - The property holding the node identifier.
+ * @param keys.typeKey - The property holding the node type.
+ * @returns The tree node, keyed by the node identifier and holding the flat node as its value.
+ */
+export function toTreeNode(
+  flatNode: Record<string, unknown>,
+  { idKey, typeKey }: Omit<TreeNodeKeys, 'parentIdKey'>
+): TreeNode<Record<string, unknown>> {
+  return {
+    key: String(flatNode[idKey]),
+    type: String(flatNode[typeKey] ?? ''),
+    value: flatNode,
+    nodes: [],
+  };
+}
+
+/**
  * Builds a tree from flat nodes using their identifier and parent identifier properties. Nodes
  * without a parent, or whose parent is not part of the flat nodes, become roots. The nodes keep
  * the order returned by the API.
@@ -66,15 +86,10 @@ export function toTreeNodes(
   const parentByKey = new Map<string, string | null>();
 
   for (const flatNode of flatNodes) {
-    const key = String(flatNode[idKey]);
+    const node = toTreeNode(flatNode, { idKey, typeKey });
     const parentId = flatNode[parentIdKey];
-    index[key] = {
-      key,
-      type: String(flatNode[typeKey] ?? ''),
-      value: flatNode,
-      nodes: [],
-    };
-    parentByKey.set(key, parentId == null ? null : String(parentId));
+    index[node.key] = node;
+    parentByKey.set(node.key, parentId == null ? null : String(parentId));
   }
 
   const roots: TreeNode<Record<string, unknown>>[] = [];

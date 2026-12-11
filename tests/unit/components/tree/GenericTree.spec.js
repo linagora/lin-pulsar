@@ -727,6 +727,55 @@ describe('Test component: GenericTree', () => {
     });
   });
 
+  describe('Test computed: quasarNodes (lazy)', () => {
+    it('should not mark the nodes as lazy when the tree is not lazy', () => {
+      expect(wrapper.vm.quasarNodes[0]).not.toHaveProperty('lazy');
+      expect(wrapper.vm.quasarNodes[0].children[0]).not.toHaveProperty('lazy');
+    });
+
+    it('should mark every node whose children are not loaded as lazy, at every depth', () => {
+      wrapper = mountComponent({
+        lazy: true,
+        loadedKeys: ['folder-1'],
+        nodes: [
+          folderNode('folder-1', [fileNode('file-1'), folderNode('folder-2')]),
+        ],
+      });
+
+      expect(wrapper.vm.quasarNodes[0].lazy).toBe(false);
+      expect(wrapper.vm.quasarNodes[0].children[0].lazy).toBe(true);
+      expect(wrapper.vm.quasarNodes[0].children[1].lazy).toBe(true);
+    });
+
+    it('should keep the selectable flag of the lazy nodes', () => {
+      wrapper = mountComponent({
+        lazy: true,
+        nodeTypes: [{ type: 'folder', selectable: false }],
+      });
+
+      expect(wrapper.vm.quasarNodes[0]).toMatchObject({
+        lazy: true,
+        selectable: false,
+      });
+    });
+  });
+
+  describe('Test function: onLazyLoad', () => {
+    it('should emit the lazy-load request with the tree node and the callbacks of q-tree', () => {
+      const done = vi.fn();
+      const fail = vi.fn();
+
+      wrapper.vm.onLazyLoad({ key: 'file-1', done, fail });
+      const [[request]] = wrapper.emitted('lazy-load');
+      request.done();
+      request.fail();
+
+      expect(request.node).toEqual(fileNode('file-1'));
+      expect(done).toHaveBeenCalledWith([]);
+      expect(fail).toHaveBeenCalled();
+    });
+  });
+
   describe('Test ACL', () => {
     it('should be displayed without ACL rule', () => {
       expect(wrapper.vm.isAllowedByAcl).toBe(true);
