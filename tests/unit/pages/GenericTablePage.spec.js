@@ -977,6 +977,19 @@ describe('Test component: GenericTablePage', () => {
       expect(pattern.test('   ')).toBe(false);
       expect(pattern.test(' fav ')).toBe(true);
     });
+
+    it('should refuse the name of another favorite and keep the dialog open', () => {
+      wrapper.vm.openCreateFavoriteDialog();
+      const { onSubmit } = uiEventSubject.next.mock.calls[0][0].data;
+
+      expect(() => onSubmit({ favoriteName: ' Test ' })).toThrow();
+
+      expect(mockSaveUserPreference).not.toHaveBeenCalled();
+      expect(mockNotify).toHaveBeenCalledWith({
+        type: 'negative',
+        message: 'CreateFavoriteDialog.duplicateName',
+      });
+    });
   });
 
   describe('Test function: openRenameFavoriteDialog', () => {
@@ -1060,10 +1073,10 @@ describe('Test component: GenericTablePage', () => {
       expect(mockNotify).not.toHaveBeenCalled();
     });
 
-    it('should refuse the name of another favorite', () => {
+    it('should refuse the name of another favorite and keep the dialog open', () => {
       const { onSubmit } = openDialog(new LinPulsarFilterSet('3', 'Other', []));
 
-      onSubmit({ favoriteName: 'Test' });
+      expect(() => onSubmit({ favoriteName: 'Test' })).toThrow();
 
       expect(mockSaveUserPreference).not.toHaveBeenCalled();
       expect(mockNotify).toHaveBeenCalledWith({
