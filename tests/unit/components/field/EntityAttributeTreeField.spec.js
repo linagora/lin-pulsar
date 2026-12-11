@@ -309,7 +309,7 @@ describe('Test component: EntityAttributeTreeField', () => {
       expect(wrapper.vm.displayedError).toBeNull();
     });
 
-    it('should keep the value of the loaded entity when the route changes after a failed load, as on an edition page rendering its route with its empty entity first', async () => {
+    it('should drop the value of the loaded entity when its route reads the entity without routeDependencies, even after a failed load', async () => {
       mockFetchAllPages.mockRejectedValueOnce(new Error('not found'));
       mountingOptions.props.definition.inputSettings.route =
         '/api/{{ entity.kind }}/tree';
@@ -326,9 +326,33 @@ describe('Test component: EntityAttributeTreeField', () => {
       await wrapper.setProps({ entity: { kind: 'first', scopeId: 'child-1' } });
       await flushPromises();
 
+      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.emitted('update:entity')).toEqual([
+        [{ kind: 'first', scopeId: null }],
+      ]);
+      expect(mockFetchAllPages).toHaveBeenLastCalledWith(
+        '/api/first/tree',
+        50,
+        expect.any(AbortSignal)
+      );
+    });
+
+    it('should keep the value of the loaded entity when its route declares its routeDependencies, as on an edition page', async () => {
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.kind }}/tree';
+      mountingOptions.props.definition.inputSettings.routeDependencies = [
+        'entity.kind',
+      ];
+      mountingOptions.props.entity = {};
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({ entity: { kind: 'first', scopeId: 'child-1' } });
+      await flushPromises();
+
       expect(wrapper.vm.localValue).toEqual('child-1');
       expect(wrapper.emitted('update:entity')).toBeUndefined();
-      expect(mockFetchAllPages).toHaveBeenLastCalledWith(
+      expect(mockFetchAllPages).toHaveBeenCalledExactlyOnceWith(
         '/api/first/tree',
         50,
         expect.any(AbortSignal)
@@ -687,6 +711,32 @@ describe('Test component: EntityAttributeTreeField', () => {
 
       expect(mockFetchAllPages).toHaveBeenCalledExactlyOnceWith(
         '/api/second/tree',
+        50,
+        expect.any(AbortSignal)
+      );
+    });
+
+    it('should keep the value of the loaded entity when its ACL allows it with that entity and its route declares its routeDependencies', async () => {
+      mountingOptions.props.acl = ['refused'];
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.kind }}/tree';
+      mountingOptions.props.definition.inputSettings.routeDependencies = [
+        'entity.kind',
+      ];
+      mountingOptions.props.entity = {};
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({
+        acl: ['allowed'],
+        entity: { kind: 'first', scopeId: 'child-1' },
+      });
+      await flushPromises();
+
+      expect(wrapper.vm.localValue).toEqual('child-1');
+      expect(wrapper.emitted('update:entity')).toBeUndefined();
+      expect(mockFetchAllPages).toHaveBeenCalledExactlyOnceWith(
+        '/api/first/tree',
         50,
         expect.any(AbortSignal)
       );
