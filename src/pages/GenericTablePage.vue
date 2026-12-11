@@ -229,6 +229,12 @@ import type {
  */
 const DATE_FORMAT = 'yyyy/MM/dd HH:mm:ss';
 
+/**
+ * Pattern a favorite name must match: at least one non-whitespace character, so that a blank name
+ * is rejected by the form instead of being saved as an empty label.
+ */
+const FAVORITE_NAME_PATTERN = '\\S';
+
 const router = useRouter();
 const route = useRoute();
 const apiEndpointContext = useApiEndpointContext();
@@ -447,9 +453,7 @@ function openDeleteFavoriteDialog(favorite: LinPulsarFilterSet): void {
       uiNamespace: `${uiNamespace.value}.delete-favorite-dialog`,
       i18nScope: `${i18nScope.value}.DeleteFavoriteDialog`,
       onConfirm: () => {
-        deleteUserPreference(
-          `${favoritesBaseConfigurationKey.value}${favorite.id}`
-        );
+        deleteUserPreference(favoriteKey(favorite.id));
         Notify({
           type: 'positive',
           message: t('RemoveFavoriteNotifyMessage', { name: favorite.label }),
@@ -478,33 +482,38 @@ function openRenameFavoriteDialog(favorite: LinPulsarFilterSet): void {
           type: 'String',
           input: 'Text',
           required: true,
-          inputSettings: {},
+          inputSettings: { pattern: FAVORITE_NAME_PATTERN },
         },
       ],
       // eslint-disable-next-line jsdoc/require-jsdoc
       onSubmit: (formData: { favoriteName: string }) => {
         const trimmedFavoriteName = formData.favoriteName.trim();
-        if (favorites.value.some((fav) => fav.label === trimmedFavoriteName)) {
+        if (
+          favorites.value.some(
+            (fav) => fav.id !== favorite.id && fav.label === trimmedFavoriteName
+          )
+        ) {
           Notify({
             type: 'negative',
             message: t('RenameFavoriteDialog.duplicateName', {
               name: trimmedFavoriteName,
             }),
           });
+          // Rejecting keeps the form dialog open so that the user can pick another name.
+          throw new Error('Duplicate favorite name');
+        }
+
+        const storedFavorite = parseFavorite(
+          userPreferenceStore.userPreferences[favoriteKey(favorite.id)]
+        );
+        if (!storedFavorite) {
+          // Unreachable from the UI: the favorites list is built from the same parsed preferences.
           return;
         }
 
         saveUserPreference(
-          `${favoritesBaseConfigurationKey.value}${favorite.id}`,
-          JSON.stringify({
-            id: favorite.id,
-            label: trimmedFavoriteName,
-            value: new LinPulsarFilterSet(
-              favorite.id,
-              trimmedFavoriteName,
-              filters.value
-            ).toString(),
-          })
+          favoriteKey(favorite.id),
+          JSON.stringify({ ...storedFavorite, label: trimmedFavoriteName })
         );
         Notify({
           type: 'positive',
@@ -534,7 +543,7 @@ function openOverrideFavoriteDialog(favorite: LinPulsarFilterSet): void {
       i18nScope: `${i18nScope.value}.OverrideFavoriteDialog`,
       onConfirm: () => {
         saveUserPreference(
-          `${favoritesBaseConfigurationKey.value}${favorite.id}`,
+          favoriteKey(favorite.id),
           JSON.stringify({
             id: favorite.id,
             label: favorite.label,
@@ -554,6 +563,15 @@ function openOverrideFavoriteDialog(favorite: LinPulsarFilterSet): void {
       },
     },
   });
+}
+
+/**
+ * Builds the user preference key of a favorite filter set.
+ * @param id - The identifier of the favorite.
+ * @returns The user preference key storing the favorite.
+ */
+function favoriteKey(id: string): string {
+  return `${favoritesBaseConfigurationKey.value}${id}`;
 }
 
 /**
@@ -586,7 +604,7 @@ function openCreateFavoriteDialog(): void {
           type: 'String',
           input: 'Text',
           required: true,
-          inputSettings: {},
+          inputSettings: { pattern: FAVORITE_NAME_PATTERN },
         },
       ],
       // eslint-disable-next-line jsdoc/require-jsdoc
@@ -599,12 +617,13 @@ function openCreateFavoriteDialog(): void {
               name: trimmedFavoriteName,
             }),
           });
-          return;
+          // Rejecting keeps the form dialog open so that the user can pick another name.
+          throw new Error('Duplicate favorite name');
         }
 
         const favoriteId = generateUniqueFavoriteId();
         saveUserPreference(
-          `${favoritesBaseConfigurationKey.value}${favoriteId}`,
+          favoriteKey(favoriteId),
           JSON.stringify({
             id: favoriteId,
             label: trimmedFavoriteName,
