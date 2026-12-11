@@ -453,9 +453,7 @@ function openDeleteFavoriteDialog(favorite: LinPulsarFilterSet): void {
       uiNamespace: `${uiNamespace.value}.delete-favorite-dialog`,
       i18nScope: `${i18nScope.value}.DeleteFavoriteDialog`,
       onConfirm: () => {
-        deleteUserPreference(
-          `${favoritesBaseConfigurationKey.value}${favorite.id}`
-        );
+        deleteUserPreference(favoriteKey(favorite.id));
         Notify({
           type: 'positive',
           message: t('RemoveFavoriteNotifyMessage', { name: favorite.label }),
@@ -504,9 +502,8 @@ function openRenameFavoriteDialog(favorite: LinPulsarFilterSet): void {
           return;
         }
 
-        const favoriteKey = `${favoritesBaseConfigurationKey.value}${favorite.id}`;
         const storedFavorite = parseFavorite(
-          userPreferenceStore.userPreferences[favoriteKey]
+          userPreferenceStore.userPreferences[favoriteKey(favorite.id)]
         );
         if (!storedFavorite) {
           // Unreachable from the UI: the favorites list is built from the same parsed preferences.
@@ -514,7 +511,7 @@ function openRenameFavoriteDialog(favorite: LinPulsarFilterSet): void {
         }
 
         saveUserPreference(
-          favoriteKey,
+          favoriteKey(favorite.id),
           JSON.stringify({ ...storedFavorite, label: trimmedFavoriteName })
         );
         Notify({
@@ -545,7 +542,7 @@ function openOverrideFavoriteDialog(favorite: LinPulsarFilterSet): void {
       i18nScope: `${i18nScope.value}.OverrideFavoriteDialog`,
       onConfirm: () => {
         saveUserPreference(
-          `${favoritesBaseConfigurationKey.value}${favorite.id}`,
+          favoriteKey(favorite.id),
           JSON.stringify({
             id: favorite.id,
             label: favorite.label,
@@ -565,6 +562,15 @@ function openOverrideFavoriteDialog(favorite: LinPulsarFilterSet): void {
       },
     },
   });
+}
+
+/**
+ * Builds the user preference key of a favorite filter set.
+ * @param id - The identifier of the favorite.
+ * @returns The user preference key storing the favorite.
+ */
+function favoriteKey(id: string): string {
+  return `${favoritesBaseConfigurationKey.value}${id}`;
 }
 
 /**
@@ -615,7 +621,7 @@ function openCreateFavoriteDialog(): void {
 
         const favoriteId = generateUniqueFavoriteId();
         saveUserPreference(
-          `${favoritesBaseConfigurationKey.value}${favoriteId}`,
+          favoriteKey(favoriteId),
           JSON.stringify({
             id: favoriteId,
             label: trimmedFavoriteName,
