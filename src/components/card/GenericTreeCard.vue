@@ -87,9 +87,12 @@
         :nodes="nodes"
         :node-types="nodeTypes"
         :search-enabled="searchEnabled"
+        :lazy="lazy"
+        :loaded-keys="loadedKeys"
         :ui-namespace="localUiNamespace"
         :i18n-scope="localI18nScope"
         @update:selected="onNodeSelected"
+        @lazy-load="onLazyLoad"
       >
         <template #node-actions="{ node }">
           <LinPulsarZoneRenderer
@@ -122,11 +125,12 @@ import {
   useUiDesign,
 } from '@linagora/lin-pulsar-core';
 import type { Subscription } from 'rxjs';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { fetchAllPages } from '../../services/paginationService';
-import { toTreeNodes } from '../../services/treeService';
+import { toTreeNode, toTreeNodes } from '../../services/treeService';
 import type { GenericTreeCardProps } from '../../types/genericTreeCard';
+import type { TreeLazyLoadRequest } from '../../types/genericTree';
 import ButtonsCard from './ButtonsCard.vue';
 import { useActionAcl } from '../../composables/useActionAcl';
 import BlurLoader from '../loader/BlurLoader.vue';
@@ -139,6 +143,7 @@ const props = withDefaults(defineProps<GenericTreeCardProps>(), {
   nodesQuerySize: 50,
   searchEnabled: false,
   enableActions: true,
+  lazy: false,
 });
 
 /**
@@ -172,7 +177,9 @@ const { renderString } = useNunjucks();
 const { ui } = useUiDesign();
 const router = useRouter();
 
-const nodes = ref<TreeNode<Record<string, unknown>>[]>([]);
+// Not deeply reactive: the lazy mode adds children in place, then assigns a new roots array so
+// that GenericTree rebuilds its nodes.
+const nodes = shallowRef<TreeNode<Record<string, unknown>>[]>([]);
 const isLoading = ref<boolean>(false);
 
 /**
@@ -180,6 +187,18 @@ const isLoading = ref<boolean>(false);
  * in the tree.
  */
 let nodesByKey = new Map<string, TreeNode<Record<string, unknown>>>();
+
+/**
+ * The load state of the children of every node in lazy mode: `loading` or `loaded`, absent while
+ * they are not loaded.
+ */
+const loadStates = new Map<string, 'loading' | 'loaded'>();
+
+/**
+ * The keys of the nodes whose children are loaded, forwarded to GenericTree in lazy mode. Kept
+ * apart from the load states so that a node starting to load does not rebuild the tree.
+ */
+const loadedKeys = ref<string[]>([]);
 
 let eventSubscription: Subscription;
 let abortController: AbortController | undefined;
@@ -200,10 +219,18 @@ const uiProps = computed(() => ({
   ),
 }));
 
+/** The flat node properties holding the node identity and hierarchy. */
+const treeKeys = computed(() => ({
+  idKey: props.idKey,
+  parentIdKey: props.parentIdKey,
+  typeKey: props.typeKey,
+}));
+
 /**
- * Loads the complete tree from the rendered find endpoint and updates the reactive nodes state.
- * A load still in flight is aborted when a new one starts, so only the latest one is applied.
- * On failure, clears the nodes and notifies the user.
+ * Loads the tree from the rendered find endpoint and updates the reactive nodes state: the
+ * complete tree, or in lazy mode its roots, every node returned being a root whatever its parent.
+ * A load still in flight, children loads included, is aborted when a new one starts, so only the
+ * latest one is applied. On failure, clears the nodes and notifies the user.
  */
 async function loadData(): Promise<void> {
   abortController?.abort();
@@ -211,21 +238,34 @@ async function loadData(): Promise<void> {
   abortController = controller;
   isLoading.value = true;
 
+  if (props.lazy) {
+    // q-tree keeps the load state of the nodes it has rendered: emptying the tree unmounts it
+    // until the roots are loaded, so that it starts again from the roots.
+    nodes.value = [];
+    loadStates.clear();
+    loadedKeys.value = [];
+  }
+
   try {
-    const built = toTreeNodes(
-      await fetchAllPages(
-        renderString(props.url, nunjucksContext.value),
-        props.nodesQuerySize,
-        controller.signal
-      ),
-      {
-        idKey: props.idKey,
-        parentIdKey: props.parentIdKey,
-        typeKey: props.typeKey,
-      }
+    const flatNodes = await fetchAllPages(
+      renderString(props.url, nunjucksContext.value),
+      props.nodesQuerySize,
+      controller.signal
     );
-    nodes.value = built.roots;
-    nodesByKey = built.nodesByKey;
+
+    if (props.lazy) {
+      nodesByKey = new Map(
+        flatNodes.map((flatNode) => {
+          const node = toTreeNode(flatNode, treeKeys.value);
+          return [node.key, node];
+        })
+      );
+      nodes.value = [...nodesByKey.values()];
+    } else {
+      const built = toTreeNodes(flatNodes, treeKeys.value);
+      nodes.value = built.roots;
+      nodesByKey = built.nodesByKey;
+    }
   } catch {
     if (controller.signal.aborted) {
       return;
@@ -238,6 +278,75 @@ async function loadData(): Promise<void> {
     if (abortController === controller) {
       isLoading.value = false;
     }
+  }
+}
+
+/**
+ * Loads the children of an expanded node through the rendered children endpoint, once, and adds
+ * them under it. A returned node already in the tree, or whose parent is not in the tree, is
+ * ignored. On failure, the node goes back to not loaded, so that its next expansion requests its
+ * children again, and the user is notified. A load ended by a reset of the tree is ignored.
+ * @param request - The lazy-load request emitted by GenericTree.
+ */
+async function onLazyLoad(
+  request: TreeLazyLoadRequest<unknown>
+): Promise<void> {
+  const { key } = request.node;
+  const value = request.node.value as Record<string, unknown>;
+  const signal = abortController?.signal;
+
+  // Neither done nor fail: q-tree never requests a loading or loaded node again while it is
+  // mounted, and a reset clears these states while it unmounts the tree.
+  if (loadStates.has(key)) {
+    return;
+  }
+
+  loadStates.set(key, 'loading');
+
+  try {
+    if (!props.childrenUrl) {
+      throw new Error('childrenUrl is required in lazy mode');
+    }
+
+    const flatNodes = await fetchAllPages(
+      renderString(props.childrenUrl, {
+        ...nunjucksContext.value,
+        parentIds: [value[props.idKey]],
+      }),
+      props.nodesQuerySize,
+      signal
+    );
+
+    if (signal?.aborted) {
+      return;
+    }
+
+    // shortcut: a node listed before its parent in the same response is ignored, harmless with one
+    // parent per request; sort the response or loop until stable once several parents are requested.
+    for (const flatNode of flatNodes) {
+      const node = toTreeNode(flatNode, treeKeys.value);
+      const parentId = flatNode[props.parentIdKey];
+      const parent =
+        parentId == null ? undefined : nodesByKey.get(String(parentId));
+
+      if (parent && !nodesByKey.has(node.key)) {
+        nodesByKey.set(node.key, node);
+        parent.nodes.push(node);
+      }
+    }
+
+    nodes.value = [...nodes.value];
+    loadStates.set(key, 'loaded');
+    loadedKeys.value = [...loadedKeys.value, key];
+    request.done();
+  } catch {
+    if (signal?.aborted) {
+      return;
+    }
+
+    loadStates.delete(key);
+    Notify({ type: 'negative', message: t('loadError') });
+    request.fail();
   }
 }
 

@@ -56,6 +56,7 @@
       :no-results-label="t('noResultsLabel')"
       data-cy="generic-tree"
       @update:expanded="onExpandedUpdate"
+      @lazy-load="onLazyLoad"
     >
       <template #default-header="prop">
         <div
@@ -151,7 +152,7 @@ import type {
   TreeNode,
 } from '@linagora/lin-pulsar-core';
 import { useScopedI18n, useTree, useUiDesign } from '@linagora/lin-pulsar-core';
-import type { QTreeNode } from 'quasar';
+import type { QTreeNode, QTreeProps } from 'quasar';
 import type { Ref } from 'vue';
 import { computed, ref, toRaw, watch, watchEffect } from 'vue';
 import type {
@@ -232,24 +233,53 @@ const nonSelectableTypes = computed(
     )
 );
 
+/** The keys of the nodes whose children are loaded, in a lazy tree. */
+const loadedKeySet = computed(() => new Set(props.loadedKeys));
+
 /**
- * Marks the nodes of a non-selectable type, so q-tree renders them expandable but not selectable.
+ * Marks the nodes of a non-selectable type, so q-tree renders them expandable but not selectable,
+ * and, in a lazy tree, the nodes whose children are not loaded, so q-tree renders them expandable
+ * and requests their children when they are expanded.
  * @param nodes - The Quasar nodes to mark.
- * @returns The nodes with the selectable flag set on the non-selectable types.
+ * @returns The nodes with the selectable and lazy flags set.
  */
-function markSelectable(nodes: QTreeNode[]): QTreeNode[] {
-  if (nonSelectableTypes.value.size === 0) {
+function markNodes(nodes: QTreeNode[]): QTreeNode[] {
+  if (nonSelectableTypes.value.size === 0 && !props.lazy) {
     return nodes;
   }
 
   return nodes.map((node) => ({
     ...node,
-    selectable: !nonSelectableTypes.value.has(String(node.type)),
-    children: markSelectable(node.children ?? []),
+    ...(nonSelectableTypes.value.size > 0 && {
+      selectable: !nonSelectableTypes.value.has(String(node.type)),
+    }),
+    ...(props.lazy && { lazy: !loadedKeySet.value.has(node.key) }),
+    children: markNodes(node.children ?? []),
   }));
 }
 
-const quasarNodes = computed(() => markSelectable(toQTreeNodes(props.nodes)));
+/**
+ * Forwards the children request q-tree emits when a lazy node is expanded, with the tree node
+ * instead of the Quasar one. The children are not handed to q-tree: they reach it through the
+ * `nodes` prop, which must be updated before `done` is called.
+ * @param details - The q-tree lazy-load event details.
+ * @param details.key - The key of the expanded node.
+ * @param details.done - Marks the node as loaded.
+ * @param details.fail - Marks the node as not loaded, so the next expansion requests it again.
+ */
+function onLazyLoad({
+  key,
+  done,
+  fail,
+}: Parameters<NonNullable<QTreeProps['onLazyLoad']>>[0]): void {
+  emit('lazy-load', {
+    node: treeNodeRecord.value[key],
+    done: () => done([]),
+    fail,
+  });
+}
+
+const quasarNodes = computed(() => markNodes(toQTreeNodes(props.nodes)));
 const nodeTypesMap = computed(
   () => new Map(props.nodeTypes.map((nodeType) => [nodeType.type, nodeType]))
 );
