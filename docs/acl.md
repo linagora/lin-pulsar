@@ -61,7 +61,7 @@ nothing.
 - buttons: `ConfirmDialogButton`, `FormDialogButton`, `RedirectButton`, `MenuButton`, `DropdownButton`;
 - cards: `InformationCard`, `EntityDetailsCard`, `ButtonsCard`, `LifecycleButtonsCard`, `LifecycleBannersCard`,
   `SupersetWidgetCard`, `AdvancedSearchCard`;
-- `StatusBadge`, `EntityAvatar`, `EntityChip`, `LinPulsarSmartFilter`;
+- `StatusBadge`, `EntityAvatar`, `EntityChip`, `ColorLegend`, `LinPulsarSmartFilter`;
 - `EntityAttributeField` and the `EntityAttribute*Field` components;
 - `GenericEntityTable`, `GenericTree`, `NavigationMenu`, `HeaderProfile`, `BlurLoader`.
 

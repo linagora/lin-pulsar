@@ -267,6 +267,11 @@ The library organizes components by category. For each component, documentation 
 - 🔖 **EntityChip** — Chip displaying an item, such as each value of a list in a GenericEntityTable column, with a translated label interpolated with the item and a design chosen by type, styled once for the whole application and overridable locally
   → Documentation is inside: [`EntityChip.md`](./docs/components/chip/EntityChip.md)
 
+### **Legend Components**
+
+- 🎨 **ColorLegend** — Static legend explaining the colors of a page, such as the categories of the badges of a table, each item shown as a colored icon next to its translated label, configured from the module
+  → Documentation is inside: [`ColorLegend.md`](./docs/components/legend/ColorLegend.md)
+
 > More categories and components will be added as the library evolves.
 
 ---
