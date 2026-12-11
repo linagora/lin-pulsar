@@ -511,6 +511,30 @@ types combine depends on the host (see [Several design files](#several-design-fi
 
 ---
 
+### ColorLegend
+
+Static legend explaining the colors of a page, each item shown as a colored icon next to its label.
+
+**Namespace:** `{uiNamespace}.color-legend.[ITEM]`
+
+Each `[ITEM]` is a key of the `items` prop. Its `q-icon` design styles the icon of the item. A prop missing from it is
+taken from `default.q-icon`, so the icon is a `circle` unless the design of the item or `default.q-icon` gives another
+`name`.
+
+```json
+{
+  "[NAMESPACE]": {
+    "color-legend": {
+      "[ITEM]": {
+        "q-icon": { "color": "light-blue-8", "size": "xs" }
+      }
+    }
+  }
+}
+```
+
+---
+
 ### DropdownButton
 
 Dropdown action button supporting flat actions and one submenu level.
@@ -2194,6 +2218,11 @@ A full example showing all LinPulsar components configured together:
     },
     "generic-entity-table": {
       "q-table": { "dense": true, "bordered": true, "flat": true }
+    },
+    "color-legend": {
+      "[ITEM]": {
+        "q-icon": { "color": "light-blue-8", "size": "xs" }
+      }
     }
   },
   "[GENERIC_IMPORT_PAGE_ID]": {

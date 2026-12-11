@@ -34,15 +34,15 @@ All zone names are prefixed by the `instanceId` of the module instance rendering
 
 Most generic pages expose a common set of zones that can be used to extend the page layout without modifying the page implementation.
 
-| Zone                          | Location                 | Typical Use                        |
-| ----------------------------- | ------------------------ | ---------------------------------- |
-| `{instanceId}.header.before`  | Before the entire header | Page-level banners                 |
-| `{instanceId}.header.prefix`  | Before the page title    | Icons, avatars                     |
-| `{instanceId}.header.suffix`  | After the page title     | Status badges, indicators          |
-| `{instanceId}.header.actions` | Header actions area      | Additional navigation or actions   |
-| `{instanceId}.header.after`   | After the entire header  | Contextual action panels           |
-| `{instanceId}.content.before` | Before the main content  | Warnings, banners, helper content  |
-| `{instanceId}.content.after`  | After the main content   | Related content, additional panels |
+| Zone                          | Location                 | Typical Use                                                                         |
+| ----------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `{instanceId}.header.before`  | Before the entire header | Page-level banners                                                                  |
+| `{instanceId}.header.prefix`  | Before the page title    | Icons, avatars                                                                      |
+| `{instanceId}.header.suffix`  | After the page title     | Status badges, indicators                                                           |
+| `{instanceId}.header.actions` | Header actions area      | Additional navigation or actions                                                    |
+| `{instanceId}.header.after`   | After the entire header  | Contextual action panels, legends ([ColorLegend](components/legend/ColorLegend.md)) |
+| `{instanceId}.content.before` | Before the main content  | Warnings, banners, helper content                                                   |
+| `{instanceId}.content.after`  | After the main content   | Related content, additional panels                                                  |
 
 These zones represent the default extension points used throughout the generic page framework.
 
