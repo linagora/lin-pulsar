@@ -26,6 +26,7 @@
 
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toRaw } from 'vue';
 
 const mockHttpGet = vi.fn();
 const mockTe = vi.fn(() => true);
@@ -145,6 +146,106 @@ describe('Test component: LinPulsarFilterChip', () => {
       );
 
       expect(wrapper.vm.toLabel(wrapper.vm.values[0])).toBe('1');
+    });
+  });
+
+  describe('Test function: assignListItems', () => {
+    const LIST_OPTIONS = {
+      items: [
+        { label: 'Active', value: 'ACTIVE' },
+        { label: 'Suspended', value: 'SUSPENDED' },
+      ],
+    };
+
+    it('should give each value of a list filter the option it matches', async () => {
+      const wrapper = await mountChip(
+        buildFilter({
+          type: 'list',
+          options: LIST_OPTIONS,
+          values: [buildValue('SUSPENDED'), buildValue('ACTIVE')],
+        })
+      );
+
+      expect(wrapper.vm.values.map((value) => value.item)).toEqual([
+        { label: 'Suspended', value: 'SUSPENDED' },
+        { label: 'Active', value: 'ACTIVE' },
+      ]);
+      expect(toRaw(wrapper.vm.values[1].item)).not.toBe(LIST_OPTIONS.items[0]);
+    });
+
+    it('should leave a value without item when no option matches it', async () => {
+      const wrapper = await mountChip(
+        buildFilter({
+          type: 'list',
+          options: LIST_OPTIONS,
+          values: [buildValue('DELETED')],
+        })
+      );
+
+      expect(wrapper.vm.values[0].item).toBeUndefined();
+    });
+
+    it('should leave the values of a list filter without options unchanged', async () => {
+      const wrapper = await mountChip(
+        buildFilter({ type: 'list', values: [buildValue('ACTIVE')] })
+      );
+
+      expect(wrapper.vm.values[0].item).toBeUndefined();
+    });
+
+    it('should keep the item a value already has', async () => {
+      const item = { label: 'Already active', value: 'ACTIVE' };
+      const wrapper = await mountChip(
+        buildFilter({
+          type: 'list',
+          options: LIST_OPTIONS,
+          values: [buildValue('ACTIVE', item)],
+        })
+      );
+
+      expect(wrapper.vm.values[0].item).toEqual(item);
+    });
+
+    it('should match an option whose value is a number', async () => {
+      const wrapper = await mountChip(
+        buildFilter({
+          type: 'list',
+          options: { items: [{ label: 'Level one', value: 1 }] },
+          values: [buildValue('1')],
+        })
+      );
+
+      expect(wrapper.vm.values[0].item).toEqual({
+        label: 'Level one',
+        value: 1,
+      });
+    });
+
+    it('should leave the values to the dynamic label options when the filter has some', async () => {
+      mockHttpGet.mockResolvedValue(buildResponse([]));
+      const wrapper = await mountChip(
+        buildFilter({
+          type: 'list',
+          options: LIST_OPTIONS,
+          dynamicLabelOptions: DYNAMIC_LABEL_OPTIONS,
+          values: [buildValue('ACTIVE')],
+        })
+      );
+
+      expect(wrapper.vm.values[0].item).toBeUndefined();
+      expect(mockHttpGet).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not look for an option in a filter of another type', async () => {
+      const wrapper = await mountChip(
+        buildFilter({
+          type: 'text',
+          options: LIST_OPTIONS,
+          values: [buildValue('ACTIVE')],
+        })
+      );
+
+      expect(wrapper.vm.values[0].item).toBeUndefined();
     });
   });
 

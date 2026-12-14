@@ -72,6 +72,7 @@ import type {
   LinPulsarFilterChipOutputs,
   LinPulsarFilterChipProps,
 } from '../../types/linPulsarFilterChip';
+import type { ListSearchFilterProps } from '../../types/ListSearchFilterPanel';
 import type {
   LinPulsarFilterDynamicLabelOptions,
   LinPulsarFilterValue,
@@ -264,6 +265,33 @@ async function resolveOneRequestPerValue(
 }
 
 /**
+ * Gives each value without an item of a `list` filter the option it matches, so that the `value` key
+ * can display its label: the options are already known, no request is needed. A filter with
+ * `dynamicLabelOptions` is left to them, since its `value` key reads the fields of the items they
+ * resolve.
+ */
+function assignListItems(): void {
+  if (props.filter.type !== 'list' || props.filter.dynamicLabelOptions) {
+    return;
+  }
+
+  const items =
+    (props.filter.options as Partial<ListSearchFilterProps> | undefined)
+      ?.items ?? [];
+
+  values.value
+    .filter((value) => !value.item)
+    .forEach((value) => {
+      const item = items.find((option) => String(option.value) === value.value);
+
+      if (item) {
+        // A copy, so that the option of the definition never goes through the reactive values.
+        value.item = { ...item };
+      }
+    });
+}
+
+/**
  * Resolves the items missing from the filter values, as described by `dynamicLabelOptions`.
  *
  * Does nothing when the filter carries no such configuration or when every value already has an
@@ -290,6 +318,7 @@ async function resolveItems(): Promise<void> {
   }
 }
 
+assignListItems();
 onMounted(resolveItems);
 </script>
 
