@@ -40,6 +40,7 @@ const mockRoute = {
 
 const mockNotify = vi.fn();
 const mockHasZoneEntries = vi.fn(() => false);
+const mockHasAllowedZoneEntries = vi.fn(() => false);
 const baseModuleOptions = {
   idKey: 'id',
   creationPagePath: '/new',
@@ -97,24 +98,32 @@ const { MockLinPulsarFilterSet } = vi.hoisted(() => ({
 }));
 
 /**
+ * Resolves the rule of an ACL type as lin-pulsar-core does.
+ * @param acl - The ACL of the page.
+ * @param type - The ACL type of the action.
+ * @returns The rule of the action type, or `undefined` when the action is not restricted.
+ */
+const resolveRule = (acl, type) =>
+  !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
+/**
  * Resolves the rule of an ACL type as lin-pulsar-core does, then refuses the rules containing `refused`.
  * @param acl - The ACL of the page.
  * @param type - The ACL type of the action.
  * @returns Whether the action is allowed.
  */
-const resolveActionAcl = (acl, type) => {
-  const rule = !acl || Array.isArray(acl) ? acl : (acl[type] ?? acl.default);
-  return !rule?.includes('refused');
-};
+const resolveActionAcl = (acl, type) =>
+  !resolveRule(acl, type)?.includes('refused');
 const mockIsActionAllowed = vi.fn(resolveActionAcl);
 
 vi.mock('@linagora/lin-pulsar-core', () => ({
   useLinPulsarAcl: () => ({ isActionAllowed: mockIsActionAllowed }),
+  resolveAcl: (acl, type) => resolveRule(acl, type),
   getEntities: vi.fn(() => Promise.resolve(buildEntityPage())),
   getNestedValue: (obj, path) =>
     path.split('.').reduce((acc, key) => acc?.[key], obj),
   useLinPulsarZoneStore: () => ({
     hasZoneEntries: mockHasZoneEntries,
+    hasAllowedZoneEntries: mockHasAllowedZoneEntries,
   }),
   LinPulsarZoneRenderer: { name: 'LinPulsarZoneRenderer', template: '<div />' },
   useScopedI18n: () => ({
@@ -180,6 +189,7 @@ describe('Test component: GenericTablePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsActionAllowed.mockImplementation(resolveActionAcl);
+    mockHasAllowedZoneEntries.mockImplementation(() => false);
     mockModuleOptions = { ...baseModuleOptions };
     getEntities.mockImplementation(() => Promise.resolve(buildEntityPage()));
     wrapper = shallowMount(GenericTablePage, {
@@ -243,6 +253,175 @@ describe('Test component: GenericTablePage', () => {
       expect(cols[0].label).toBe('ID');
       expect(cols[1].label).toBe('Name');
     });
+  });
+
+  describe('Test computed: rowActionsZone', () => {
+    it('should build the row actions zone from the instance', () => {
+      expect(wrapper.vm.rowActionsZone).toBe('test-instance-id.row-actions');
+    });
+  });
+
+  describe('Test computed: hasSeeButtonOnEveryRow', () => {
+    it.each([
+      [true, 'no ACL', {}],
+      [
+        true,
+        'a rule for another type only',
+        { acl: { create: ['canCreate'] } },
+      ],
+      [
+        true,
+        'an empty see rule lifting the default',
+        { acl: { default: ['canAct'], see: [] } },
+      ],
+      [false, 'a disabled see button', { enableSeeButton: false }],
+      [false, 'a see rule', { acl: { see: ['canSee'] } }],
+      [false, 'a default rule', { acl: { default: ['canAct'] } }],
+      [false, 'a rule for every action', { acl: ['canAct'] }],
+    ])('should be %s with %s', (expected, _, options) => {
+      mockModuleOptions = { ...baseModuleOptions, ...options };
+      wrapper = shallowMount(GenericTablePage, {
+        global: { stubs: ['GenericEntityTable'] },
+      });
+
+      expect(wrapper.vm.hasSeeButtonOnEveryRow).toBe(expected);
+    });
+
+    it('should be false with an invalid ACL, which refuses the see button of each row', () => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      mockModuleOptions = { ...baseModuleOptions, acl: 'canSee' };
+      wrapper = shallowMount(GenericTablePage, {
+        global: { stubs: ['GenericEntityTable'] },
+      });
+
+      expect(wrapper.vm.hasSeeButtonOnEveryRow).toBe(false);
+      expect(wrapper.vm.isSeeAllowed({ id: 'row-1' })).toBe(false);
+      consoleError.mockRestore();
+    });
+  });
+
+  describe('Test computed: hasRowActions', () => {
+    const actionsColumn = {
+      name: 'table_actions',
+      label: 'columns.actions',
+      field: '',
+    };
+
+    /**
+     * Mounts the page with an actions column between its two columns, then loads the given items.
+     * @param items - The items loaded by the page.
+     * @param options - Options overriding the base ones.
+     * @returns The mounted wrapper.
+     */
+    async function mountWithItems(items, options = {}) {
+      mockModuleOptions = {
+        ...baseModuleOptions,
+        columns: [
+          baseModuleOptions.columns[0],
+          actionsColumn,
+          baseModuleOptions.columns[1],
+        ],
+        ...options,
+      };
+      const mounted = shallowMount(GenericTablePage, {
+        global: { stubs: ['GenericEntityTable'] },
+      });
+      await flushPromises();
+      mounted.vm.items = items;
+      await mounted.vm.$nextTick();
+      return mounted;
+    }
+
+    const rows = [{ id: 'row-1' }, { id: 'row-2' }];
+
+    it('should leave out the actions column when no row has a row action nor a see button', async () => {
+      wrapper = await mountWithItems(rows, { enableSeeButton: false });
+
+      expect(wrapper.vm.hasRowActions).toBe(false);
+      expect(wrapper.vm.columns.map((column) => column.name)).toEqual([
+        'id',
+        'name',
+      ]);
+    });
+
+    it('should keep the actions column when one row has an allowed row action', async () => {
+      mockHasAllowedZoneEntries.mockImplementation(
+        (zone, entity) => entity.id === 'row-2'
+      );
+
+      wrapper = await mountWithItems(rows, { enableSeeButton: false });
+
+      expect(wrapper.vm.hasRowActions).toBe(true);
+      expect(wrapper.vm.columns.map((column) => column.name)).toEqual([
+        'id',
+        'table_actions',
+        'name',
+      ]);
+      expect(mockHasAllowedZoneEntries).toHaveBeenCalledWith(
+        'test-instance-id.row-actions',
+        { id: 'row-2' }
+      );
+    });
+
+    it('should keep the actions column when the see button of one row only is allowed', async () => {
+      mockIsActionAllowed.mockImplementation(
+        (acl, type, entity) => !(type === 'see' && entity.id === 'row-1')
+      );
+
+      wrapper = await mountWithItems(rows, { acl: { see: ['canSee'] } });
+
+      expect(wrapper.vm.seeAllowedItems.get('row-1')).toBe(false);
+      expect(wrapper.vm.hasRowActions).toBe(true);
+      expect(wrapper.vm.columns.map((column) => column.name)).toContain(
+        'table_actions'
+      );
+    });
+
+    it('should leave out the actions column when the see ACL refuses every row', async () => {
+      mockIsActionAllowed.mockImplementation((acl, type) => type !== 'see');
+
+      wrapper = await mountWithItems(rows, { acl: { see: ['canSee'] } });
+
+      expect(wrapper.vm.seeAllowedItems.get('row-1')).toBe(false);
+      expect(wrapper.vm.seeAllowedItems.get('row-2')).toBe(false);
+      expect(wrapper.vm.hasRowActions).toBe(false);
+      expect(wrapper.vm.columns.map((column) => column.name)).toEqual([
+        'id',
+        'name',
+      ]);
+    });
+
+    it('should keep the actions column without loaded row when every row has its see button', async () => {
+      wrapper = await mountWithItems([]);
+
+      expect(wrapper.vm.hasSeeButtonOnEveryRow).toBe(true);
+      expect(wrapper.vm.hasRowActions).toBe(true);
+      expect(wrapper.vm.columns.map((column) => column.name)).toEqual([
+        'id',
+        'table_actions',
+        'name',
+      ]);
+    });
+
+    it.each([
+      ['a disabled see button', { enableSeeButton: false }],
+      ['a see rule', { acl: { see: ['canSee'] } }],
+    ])(
+      'should leave out the actions column without loaded row with %s',
+      async (_, options) => {
+        mockHasAllowedZoneEntries.mockImplementation(() => true);
+
+        wrapper = await mountWithItems([], options);
+
+        expect(wrapper.vm.hasRowActions).toBe(false);
+        expect(wrapper.vm.columns.map((column) => column.name)).toEqual([
+          'id',
+          'name',
+        ]);
+      }
+    );
   });
 
   describe('Test column zones', () => {
