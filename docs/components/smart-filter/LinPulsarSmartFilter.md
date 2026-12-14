@@ -114,6 +114,26 @@ Each applied filter is displayed as a chip in the search field. The chip shows t
 
 **All chips disappear at once** when the user clicks the × displayed at the right of the search field. That icon is only rendered while at least one filter is active, and clicking it emits `update:filters` with an empty array without opening the menu.
 
+### List value labels
+
+A `list` filter already holds its `items`, each with a `label` and a `value`. The chip gives each of its values without an item the entry of `items` it matches as its item, without any request, so a `value` translation key displays the label of that entry instead of the raw value — for a filter applied from the panel as well as for one restored from the URL or a favorite:
+
+```json
+{
+  "[INSTANCE_ID]": {
+    "LinPulsarSmartFilter": {
+      "LinPulsarFilterChip": {
+        "status": {
+          "value": "{label}"
+        }
+      }
+    }
+  }
+}
+```
+
+Without that key, or for a value matching no entry of `items`, the chip displays the raw value. A `list` filter that also defines `dynamicLabelOptions` resolves its values through them only, since its `value` key reads the fields of the items they return.
+
 ### Dynamic value labels
 
 A filter holding identifiers — an organizational unit id, for instance — would display raw UUIDs in its chip. When its definition carries `dynamicLabelOptions`, the chip resolves the item behind each value and displays it with the `value` translation key, whose named parameters are the fields of the resolved item.
@@ -166,7 +186,7 @@ Both work with the matching translation:
 - With `multipleRequests` left to its default, a single request sized to the number of unresolved values resolves them all at once. The next pages are requested while the API answers `206 Partial Content`, the page is not marked `last` and the page resolved at least one value — the API answers `206` whenever the collection spans several pages, including on the last one, so the status alone is not enough. With `multipleRequests: true`, one request per value is performed and the whole response becomes the item.
 - The values are percent-encoded before the template is rendered, and the query string of the rendered URL is encoded again afterwards: a `&`, `=` or `|` inside a value cannot be confused with the syntax around it, and the `|` separator joining the values reaches the API as `%7C`, which servers such as Tomcat require. Write the template with the separator as-is — a `| urlencode` filter would encode the already encoded values a second time.
 - A spinner replaces each unresolved value while the requests are running.
-- A value that cannot be resolved — no `dynamicLabelOptions`, no `value` translation key, or a failed request — falls back to its raw value, so the chip always stays readable.
+- A value that cannot be resolved — no `dynamicLabelOptions` nor matching entry of the `items` of a `list` filter, no `value` translation key, or a failed request — falls back to its raw value, so the chip always stays readable.
 - Only the top-level fields of the item can be displayed: vue-i18n rejects dotted paths such as `{item.name}` in a placeholder.
 
 The `dynamicLabelOptions` contract itself is documented in the lin-pulsar-core `docs/filters.md`.
@@ -395,7 +415,7 @@ The component uses scoped i18n with the following translation keys:
 | `[INSTANCE_ID].LinPulsarSmartFilter.suffix`                                         | Input suffix (optional)                                   | Input suffix           | -          |
 | `[INSTANCE_ID].LinPulsarSmartFilter.LinPulsarFilterChip.[FILTER].type`              | Filter type label (optional, default filter.name)         | Filter label           | -          |
 | `[INSTANCE_ID].LinPulsarSmartFilter.LinPulsarFilterChip.[FILTER].separator`         | Separator between filter values                           | Filter separator label | -          |
-| `[INSTANCE_ID].LinPulsarSmartFilter.LinPulsarFilterChip.[FILTER].value`             | Label of a resolved value (optional)                      | Filter value label     | Item keys  |
+| `[INSTANCE_ID].LinPulsarSmartFilter.LinPulsarFilterChip.[FILTER].value`             | Label of a value with an item (optional)                  | Filter value label     | Item keys  |
 | `[INSTANCE_ID].LinPulsarSmartFilter.LinPulsarFilterPanel.title`                     | Panel section title                                       | Header title           | -          |
 | `[INSTANCE_ID].LinPulsarSmartFilter.LinPulsarFilterPanel.columnFilter.[columnName]` | Column filter label                                       | Column filter label    | -          |
 | `[INSTANCE_ID].LinPulsarSmartFilter.TextSearchFilterPanel.inputLabel`               | Text input label (optional, defaults to empty string)     | QInput label           | -          |
