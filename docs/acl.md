@@ -45,9 +45,10 @@ zone entry needs the rule, written for the item, to hide it (see
 [GenericSortableListCard](./components/card/GenericSortableListCard.md#local-item-updates)).
 
 Some containers are not rendered when nothing is displayed in them: `LifecycleButtonsCard`, `LifecyclePanel`, a form
-section of `GenericCreationPage` and the actions column of `GenericEditableTableCard`. They only read the `acl` of the
-entries of their zones: a component that hides itself through its own `props.acl` still counts, and leaves an empty
-container. To hide such a component, put its rule on its zone entry, next to `zone` and `plugin`.
+section of `GenericCreationPage`, the actions column of `GenericEditableTableCard`, and the actions column of
+`GenericTablePage`, which also counts the see button of each row. They only read the `acl` of the entries of their
+zones: a component that hides itself through its own `props.acl` still counts, and leaves an empty container. To hide
+such a component, put its rule on its zone entry, next to `zone` and `plugin`.
 
 ---
 
@@ -122,15 +123,15 @@ meantime. `GenericDetailsPage`, `GenericEditableTableCard`, `GenericSortableList
 its attributes could display an action that the loaded entity refuses. The three cards configured without `entity` do
 not wait.
 
-| Component                            | ACL types                            | Controlled elements                                                                                                                           |
-| ------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GenericTablePage` (`options.acl`)   | `create`, `see`                      | Create button (`enableActions` and `creationPagePath`), see button of each row (`enableSeeButton`), evaluated with the row                    |
-| `GenericDetailsPage` (`options.acl`) | `view` (explicit), `edit`, `actions` | Display of the loaded entity, edit button (`editPath`), components of the `header.actions` zone; the actions wait for the entity to be loaded |
-| `GenericEditableTableCard`           | `create`, `update`, `delete`         | Add button, edit and delete buttons of the rows (`readOnly`, `endpoints`); the actions column is not appended when no row action is left      |
-| `GenericSortableListCard`            | `create`, `update`, `delete`         | Add button, edit buttons and reordering, delete buttons; the save button needs `update` or `delete`                                           |
-| `GenericTreeCard`                    | `actions`                            | Header actions (`enableActions`), including the `header-actions` zone                                                                         |
-| `EntityProfilePanel`                 | `update`, `avatar`                   | Edit button (`updateEndpoint`), avatar menu (`importOptions.enabled`)                                                                         |
-| `LifecyclePanel`                     | `actions`                            | Lifecycle actions of the dropdowns, of the banners and of the zones of the dropdowns; the banners, info texts and status stay displayed       |
+| Component                            | ACL types                            | Controlled elements                                                                                                                                                                                                              |
+| ------------------------------------ | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GenericTablePage` (`options.acl`)   | `create`, `see`                      | Create button (`enableActions` and `creationPagePath`), see button of each row (`enableSeeButton`), evaluated with the row; the actions column is left out when no loaded row has an action, unless every row has its see button |
+| `GenericDetailsPage` (`options.acl`) | `view` (explicit), `edit`, `actions` | Display of the loaded entity, edit button (`editPath`), components of the `header.actions` zone; the actions wait for the entity to be loaded                                                                                    |
+| `GenericEditableTableCard`           | `create`, `update`, `delete`         | Add button, edit and delete buttons of the rows (`readOnly`, `endpoints`); the actions column is not appended when no row action is left                                                                                         |
+| `GenericSortableListCard`            | `create`, `update`, `delete`         | Add button, edit buttons and reordering, delete buttons; the save button needs `update` or `delete`                                                                                                                              |
+| `GenericTreeCard`                    | `actions`                            | Header actions (`enableActions`), including the `header-actions` zone                                                                                                                                                            |
+| `EntityProfilePanel`                 | `update`, `avatar`                   | Edit button (`updateEndpoint`), avatar menu (`importOptions.enabled`)                                                                                                                                                            |
+| `LifecyclePanel`                     | `actions`                            | Lifecycle actions of the dropdowns, of the banners and of the zones of the dropdowns; the banners, info texts and status stay displayed                                                                                          |
 
 ```json
 {

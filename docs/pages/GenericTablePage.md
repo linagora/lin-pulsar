@@ -337,8 +337,14 @@ components that expect an `entity` prop (e.g. `GenericEditableTableCard`).
 The `header.actions` zone is rendered inside the actions card, before the create button, and therefore receives a
 `uiNamespace` scoped to `.buttons-card` and an `i18nScope` scoped to `.ButtonsCard`.
 
-The actions column itself is always rendered. If `enableSeeButton` is set to `false` and no plugin is configured
-for the `row-actions` zone, the column is displayed empty.
+The actions column (`table_actions`) is rendered when a row has an action to display. When the see button is displayed
+on every row, `enableSeeButton` not being `false` and no rule of `acl` applying to `see` (see
+[Access control](#access-control)), the column is always rendered, even before the first load and without row, so that
+the header of the table does not change. Otherwise, it is rendered only when a loaded row has an action to display: an
+entry of the `row-actions` zone allowed by its `acl` for the row, or the see button of the row. When the rule of a row
+action reads the row, the column therefore follows the rows of the current page, and it is not rendered before the
+first load nor without row. A component hiding itself through its own `props.acl` still counts as an action: put its
+rule on its zone entry (see [ACL](../acl.md)).
 
 The page renders the column zones itself, with the same behavior as the
 [`GenericEntityTable`](../components/table/GenericEntityTable.md) column zones: the zone replaces
