@@ -135,10 +135,10 @@
             :props="props"
             :data-cy="`cell-${col.name}_${props.row[options.idKey]}`"
           >
-            <template v-if="col.name === 'table_actions'">
+            <template v-if="col.name === ACTIONS_COLUMN_NAME">
               <div class="flex justify-end q-gutter-x-sm">
                 <LinPulsarZoneRenderer
-                  :zone="`${instanceId}.row-actions`"
+                  :zone="rowActionsZone"
                   :entity="props.row"
                   :row="props.row"
                   :row-key="props.row[options.idKey]"
@@ -199,9 +199,11 @@ import {
   getModuleHostConfiguration,
   LinPulsarFilterSet,
   LinPulsarZoneRenderer,
+  resolveAcl,
   uiEventSubject,
   useLinPulsarFilterUrl,
   useLinPulsarUserPreference,
+  useLinPulsarZoneStore,
   useNotify,
   useNunjucks,
   usePagination,
@@ -229,11 +231,22 @@ import type {
  */
 const DATE_FORMAT = 'yyyy/MM/dd HH:mm:ss';
 
+/**
+ * Name of the column hosting the row actions and the see button of each row. It matches the action scope column of
+ * the GenericEntityTable.
+ */
+const ACTIONS_COLUMN_NAME = 'table_actions';
+
 const router = useRouter();
 const route = useRoute();
 const apiEndpointContext = useApiEndpointContext();
 const routePathContext = useRoutePathContext();
 const instanceId = computed<string>(() => route.meta.instanceId as string);
+const linPulsarZoneStore = useLinPulsarZoneStore();
+/**
+ * Zone of the row actions, rendered in the actions column of each row with the row as entity.
+ */
+const rowActionsZone = computed(() => `${instanceId.value}.row-actions`);
 const { renderString } = useNunjucks();
 /**
  * Path of the parent route of the page, with the parameters of the current route, such as
@@ -272,6 +285,18 @@ const isCreateAllowed = computed(
 function isSeeAllowed(row: Record<string, unknown>): boolean {
   return options.value.enableSeeButton !== false && can('see', row);
 }
+
+/**
+ * Whether every row has its see button, whatever the row: it is not disabled by `enableSeeButton`, and no ACL rule
+ * applies to `see`, so that the `see` ACL evaluated without row gives the answer of every row. An invalid ACL refuses
+ * it, as it refuses the see button of each row.
+ */
+const hasSeeButtonOnEveryRow = computed(
+  () =>
+    options.value.enableSeeButton !== false &&
+    !resolveAcl(options.value.acl, 'see')?.length &&
+    can('see')
+);
 /**
  * Route of the creation page, bound to the create button. `creationPagePath` is rendered as a
  * Nunjucks template with the parameters of the current route (`params`) and the current query
@@ -332,11 +357,19 @@ const pagination = ref<QuasarPagination>({
   rowsPerPage: 10,
   descending: options.value.defaultSort?.descending ?? false,
 });
+/**
+ * Columns of the table, with their translated label. The actions column is left out when no row has an action to
+ * display, so that the table has no empty column.
+ */
 const columns = computed<GenericTableColumn[]>(() =>
-  options.value.columns.map((column) => ({
-    ...column,
-    label: t(column.label),
-  }))
+  options.value.columns
+    .filter(
+      (column) => column.name !== ACTIONS_COLUMN_NAME || hasRowActions.value
+    )
+    .map((column) => ({
+      ...column,
+      label: t(column.label),
+    }))
 );
 
 const { columnZone, hasColumnZone, columnEntities } = useColumnZones(
@@ -375,6 +408,22 @@ const seeAllowedItems = computed(
   () =>
     new Map(
       items.value.map((item) => [item[options.value.idKey], isSeeAllowed(item)])
+    )
+);
+
+/**
+ * Whether a row has an action to display. When every row has its see button, it does even before the first load and
+ * without row, so that the header of the table does not change when the rows are loaded or filtered. Otherwise, one
+ * loaded row has its see button, or an entry of the `row-actions` zone allowed by its own ACL rule for the row. A
+ * component hiding itself through its own `acl` prop still counts: its zone entry needs the rule to hide it.
+ */
+const hasRowActions = computed(
+  () =>
+    hasSeeButtonOnEveryRow.value ||
+    items.value.some(
+      (item) =>
+        seeAllowedItems.value.get(item[options.value.idKey]) ||
+        linPulsarZoneStore.hasAllowedZoneEntries(rowActionsZone.value, item)
     )
 );
 
