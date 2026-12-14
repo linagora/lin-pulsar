@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [0.4.0](https://github.com/linagora/lin-pulsar/compare/v0.3.17...v0.4.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* clear the value of EntityAttributeTreeField when its route changes after a failed load
+
+### Bug Fixes
+
+* clear the value of EntityAttributeTreeField when its route changes after a failed load ([43f7f16](https://github.com/linagora/lin-pulsar/commit/43f7f167a731ee9a6c146a2937bd65298548e225))
+
 ### [0.3.17](https://github.com/linagora/lin-pulsar/compare/v0.3.16...v0.3.17) (2026-12-10)
 
 
