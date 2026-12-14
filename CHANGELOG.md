@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.1](https://github.com/linagora/lin-pulsar/compare/v0.4.0...v0.4.1) (2026-12-14)
+
+
+### Features
+
+* render the actions column of GenericTablePage only when a row has an action ([c303017](https://github.com/linagora/lin-pulsar/commit/c303017387dd1cca2863414b91af2798234e01d3))
+
 ## [0.4.0](https://github.com/linagora/lin-pulsar/compare/v0.3.17...v0.4.0) (2026-12-14)
 
 
