@@ -197,6 +197,7 @@ import type {
 import {
   getEntities,
   getModuleHostConfiguration,
+  LIN_PULSAR_FILTER_OR_SEPARATOR,
   LinPulsarFilterSet,
   LinPulsarZoneRenderer,
   resolveAcl,
@@ -461,14 +462,34 @@ function onFiltersChange(newFilters: LinPulsarFilter[]): Promise<void> {
  * Converts the active filters into a query filter object, ready to be sent
  * to the entities API.
  *
+ * The values of several filters on the same field, such as those restored from a URL or from a
+ * favorite, are all sent. Those of the `list` and `tree` filters are joined with
+ * `LIN_PULSAR_FILTER_OR_SEPARATOR`, so that a row matches any of them. Those of the `text`, `number`
+ * and `date` filters are sent as the same parameter repeated, so that a row matches all of them.
+ *
  * The `dateFormat` parameter, telling the backend how to parse the values of the date filters, is
  * added only when at least one active filter is of type `date`.
  * @returns A query filter built from the active filters.
  */
 function toQueryFilter(): QueryFilter {
-  const queryFilter: QueryFilter = Object.fromEntries(
-    filters.value.map((filter) => [filter.name, filter.toString()])
-  );
+  const queryFilter: QueryFilter = {};
+  filters.value.forEach((filter) => {
+    const value = filter.toString();
+    const previous = queryFilter[filter.name];
+    if (value === '' && previous !== undefined) {
+      return;
+    }
+    if (previous === undefined || previous === '') {
+      queryFilter[filter.name] = value;
+    } else if (filter.type === 'list' || filter.type === 'tree') {
+      queryFilter[filter.name] =
+        `${previous}${LIN_PULSAR_FILTER_OR_SEPARATOR}${value}`;
+    } else {
+      queryFilter[filter.name] = Array.isArray(previous)
+        ? [...previous, value]
+        : [String(previous), value];
+    }
+  });
   if (filters.value.some((filter) => filter.type === 'date')) {
     queryFilter.dateFormat = DATE_FORMAT;
   }
