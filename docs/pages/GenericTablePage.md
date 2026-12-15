@@ -317,7 +317,7 @@ Rendered only when `options.filters` is provided and non-empty.
   3. The URL is updated via `setFiltersInUrl`, preserving any keys listed in `keepQueryParams`
   4. `loadData()` is called, sending the active filters as a query filter (built by `toQueryFilter`) to `getEntities`
 
-Each active filter is serialized to a query param using `filter.toString()`, keyed by `filter.name`. See `useLinPulsarFilterUrl` in `@linagora/lin-pulsar-core` for the exact URL format, and [LinPulsarSmartFilter](../components/smart-filter/LinPulsarSmartFilter.md) for the filtering UI and supported filter types.
+Each active filter is serialized to a query param using `filter.toString()`, keyed by `filter.name`. Several active filters on the same field, as a URL or a favorite can hold, are all sent instead of only the last one: those of type `list` or `tree` are joined with `|` into a single query param, read as an OR, and those of type `text`, `number` or `date` are sent as the same query param repeated (`age=gt_18&age=lt_65`), read as an AND. See `useLinPulsarFilterUrl` in `@linagora/lin-pulsar-core` for the exact URL format, and [LinPulsarSmartFilter](../components/smart-filter/LinPulsarSmartFilter.md) for the filtering UI and supported filter types.
 
 ---
 
