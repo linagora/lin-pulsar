@@ -170,6 +170,7 @@ vi.mock('@linagora/lin-pulsar-core', () => ({
     setFiltersInUrl: mockSetFiltersInUrl,
     getFiltersFromUrl: mockGetFiltersFromUrl,
   }),
+  LIN_PULSAR_FILTER_OR_SEPARATOR: '|',
   LinPulsarFilter: MockLinPulsarFilter,
   LinPulsarFilterSet: MockLinPulsarFilterSet,
   uiEventSubject: {
@@ -855,6 +856,29 @@ describe('Test component: GenericTablePage', () => {
       expect(wrapper.vm.toQueryFilter()).toStrictEqual({
         name: 'paris|lyon',
       });
+    });
+
+    it('should join the values of the filters on the same field instead of keeping only the last one', () => {
+      wrapper.vm.filters = [
+        new MockLinPulsarFilter('role', 'list', {}, ['ADMIN']),
+        new MockLinPulsarFilter('name', 'text', {}, ['paris']),
+        new MockLinPulsarFilter('role', 'list', {}, ['AUDITOR', 'OWNER']),
+      ];
+
+      expect(wrapper.vm.toQueryFilter()).toStrictEqual({
+        role: 'ADMIN|AUDITOR|OWNER',
+        name: 'paris',
+      });
+    });
+
+    it('should ignore a filter without value when another filter on the same field has values', () => {
+      wrapper.vm.filters = [
+        new MockLinPulsarFilter('role', 'list', {}, []),
+        new MockLinPulsarFilter('role', 'list', {}, ['ADMIN']),
+        new MockLinPulsarFilter('role', 'list', {}, []),
+      ];
+
+      expect(wrapper.vm.toQueryFilter()).toStrictEqual({ role: 'ADMIN' });
     });
 
     it('should return an empty object when there are no active filters', () => {
