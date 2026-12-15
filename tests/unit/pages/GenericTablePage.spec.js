@@ -170,6 +170,7 @@ vi.mock('@linagora/lin-pulsar-core', () => ({
     setFiltersInUrl: mockSetFiltersInUrl,
     getFiltersFromUrl: mockGetFiltersFromUrl,
   }),
+  LIN_PULSAR_FILTER_OR_SEPARATOR: '|',
   LinPulsarFilter: MockLinPulsarFilter,
   LinPulsarFilterSet: MockLinPulsarFilterSet,
   uiEventSubject: {
@@ -855,6 +856,67 @@ describe('Test component: GenericTablePage', () => {
       expect(wrapper.vm.toQueryFilter()).toStrictEqual({
         name: 'paris|lyon',
       });
+    });
+
+    it('should join the values of the filters on the same field instead of keeping only the last one', () => {
+      wrapper.vm.filters = [
+        new MockLinPulsarFilter('role', 'list', {}, ['ADMIN']),
+        new MockLinPulsarFilter('name', 'text', {}, ['paris']),
+        new MockLinPulsarFilter('role', 'list', {}, ['AUDITOR', 'OWNER']),
+      ];
+
+      expect(wrapper.vm.toQueryFilter()).toStrictEqual({
+        role: 'ADMIN|AUDITOR|OWNER',
+        name: 'paris',
+      });
+    });
+
+    it('should join the values of the tree filters on the same field', () => {
+      wrapper.vm.filters = [
+        new MockLinPulsarFilter('ou', 'tree', {}, ['1']),
+        new MockLinPulsarFilter('ou', 'tree', {}, ['2']),
+      ];
+
+      expect(wrapper.vm.toQueryFilter()).toStrictEqual({ ou: '1|2' });
+    });
+
+    it('should repeat the values of the text, number and date filters on the same field', () => {
+      wrapper.vm.filters = [
+        new MockLinPulsarFilter('age', 'number', {}, ['gt_18']),
+        new MockLinPulsarFilter('name', 'text', {}, ['sw_pa']),
+        new MockLinPulsarFilter('age', 'number', {}, ['lt_65']),
+        new MockLinPulsarFilter('name', 'text', {}, ['ew_is']),
+        new MockLinPulsarFilter('createdAt', 'date', {}, ['gt_2026/01/01']),
+        new MockLinPulsarFilter('createdAt', 'date', {}, ['lt_2026/12/31']),
+        new MockLinPulsarFilter('age', 'number', {}, ['ne_30']),
+      ];
+
+      expect(wrapper.vm.toQueryFilter()).toStrictEqual({
+        age: ['gt_18', 'lt_65', 'ne_30'],
+        name: ['sw_pa', 'ew_is'],
+        createdAt: ['gt_2026/01/01', 'lt_2026/12/31'],
+        dateFormat: 'yyyy/MM/dd HH:mm:ss',
+      });
+    });
+
+    it('should ignore a text filter without value when another filter on the same field has a value', () => {
+      wrapper.vm.filters = [
+        new MockLinPulsarFilter('name', 'text', {}, []),
+        new MockLinPulsarFilter('name', 'text', {}, ['paris']),
+        new MockLinPulsarFilter('name', 'text', {}, []),
+      ];
+
+      expect(wrapper.vm.toQueryFilter()).toStrictEqual({ name: 'paris' });
+    });
+
+    it('should ignore a filter without value when another filter on the same field has values', () => {
+      wrapper.vm.filters = [
+        new MockLinPulsarFilter('role', 'list', {}, []),
+        new MockLinPulsarFilter('role', 'list', {}, ['ADMIN']),
+        new MockLinPulsarFilter('role', 'list', {}, []),
+      ];
+
+      expect(wrapper.vm.toQueryFilter()).toStrictEqual({ role: 'ADMIN' });
     });
 
     it('should return an empty object when there are no active filters', () => {
