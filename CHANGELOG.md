@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.2](https://github.com/linagora/lin-pulsar/compare/v0.4.1...v0.4.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* keep favorite filters on rename and reject blank favorite names ([8a11e04](https://github.com/linagora/lin-pulsar/commit/8a11e048689ea4d2438a9556bd04ed9db25c29a9))
+* keep the favorite dialogs open when the name is already used ([fcc1a16](https://github.com/linagora/lin-pulsar/commit/fcc1a1649e9016061d2ab062712b5b6d0dc82ea2))
+
 ### [0.4.1](https://github.com/linagora/lin-pulsar/compare/v0.4.0...v0.4.1) (2026-12-14)
 
 
