@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.3](https://github.com/linagora/lin-pulsar/compare/v0.4.2...v0.4.3) (2026-12-15)
+
+
+### Features
+
+* add ColorLegend component ([02b3982](https://github.com/linagora/lin-pulsar/commit/02b398264f3b45718afaa307c21cddcf06692e82))
+* show the label of the options of a list filter in its chip ([2e0a1a9](https://github.com/linagora/lin-pulsar/commit/2e0a1a99eee73fc2774255a923df378f05245593))
+
 ### [0.4.2](https://github.com/linagora/lin-pulsar/compare/v0.4.1...v0.4.2) (2026-12-15)
 
 
