@@ -117,6 +117,10 @@ const defaultProps = {
   },
 };
 
+function filterValue(raw) {
+  return { value: raw, toString: () => raw };
+}
+
 function mountComponent(props = {}) {
   return shallowMount(LinPulsarSmartFilter, {
     props: {
@@ -132,6 +136,15 @@ function mountComponent(props = {}) {
       },
     },
   });
+}
+
+function mountWithFilter(name, type, props = {}) {
+  const localWrapper = mountComponent({
+    options: { filters: [makeFilter(`definition-${name}`, name, type)] },
+    ...props,
+  });
+  localWrapper.vm.selectedFilterName = name;
+  return localWrapper;
 }
 
 describe('Test component: LinPulsarSmartFilter', () => {
@@ -312,23 +325,114 @@ describe('Test component: LinPulsarSmartFilter', () => {
       expect(newFilter.values).toEqual(values);
     });
 
-    it('should always push a new entry, even when one with the same field name already exists', () => {
-      wrapper.vm.selectedFilterName = 'username';
-      wrapper.vm.activeFilters.push({
-        ...textFilter,
-        values: [{ value: 'old' }],
-      });
+    it.each(['text', 'number', 'date'])(
+      'should replace the chip of the field by one holding the new values for a %s filter',
+      (type) => {
+        const localWrapper = mountWithFilter('field', type);
+        localWrapper.vm.onSearch({
+          field: 'field',
+          values: [filterValue('old')],
+        });
+        const previousId = localWrapper.vm.activeFilters[0].id;
 
-      wrapper.vm.onSearch({ field: 'username', values: [{ value: 'new' }] });
+        localWrapper.vm.onSearch({
+          field: 'field',
+          values: [filterValue('new')],
+        });
 
-      const matching = wrapper.vm.activeFilters.filter(
-        (f) => f.name === 'username'
-      );
-      expect(matching).toHaveLength(2);
-      expect(matching[0].values).toEqual([{ value: 'old' }]);
-      expect(matching[1].values).toEqual([{ value: 'new' }]);
-      expect(matching[1].id).not.toBe(matching[0].id);
-    });
+        expect(localWrapper.vm.activeFilters).toHaveLength(1);
+        expect(localWrapper.vm.activeFilters[0].values.map(String)).toEqual([
+          'new',
+        ]);
+        expect(localWrapper.vm.activeFilters[0].id).not.toBe(previousId);
+        expect(
+          localWrapper.emitted('update:filters').at(-1)[0][0].values.map(String)
+        ).toEqual(['new']);
+      }
+    );
+
+    it.each(['list', 'tree'])(
+      'should add the new values to the chip of the field for a %s filter, skipping the values already present',
+      (type) => {
+        const localWrapper = mountWithFilter('role', type);
+        localWrapper.vm.onSearch({
+          field: 'role',
+          values: [filterValue('ADMIN')],
+        });
+        const previousId = localWrapper.vm.activeFilters[0].id;
+
+        localWrapper.vm.onSearch({
+          field: 'role',
+          values: [filterValue('ADMIN'), filterValue('AUDITOR')],
+        });
+
+        expect(localWrapper.vm.activeFilters).toHaveLength(1);
+        expect(localWrapper.vm.activeFilters[0].values.map(String)).toEqual([
+          'ADMIN',
+          'AUDITOR',
+        ]);
+        expect(localWrapper.vm.activeFilters[0].id).not.toBe(previousId);
+        expect(
+          localWrapper.emitted('update:filters').at(-1)[0][0].values.map(String)
+        ).toEqual(['ADMIN', 'AUDITOR']);
+      }
+    );
+
+    it.each([
+      ['list', [filterValue('ADMIN')]],
+      ['tree', [filterValue('ADMIN')]],
+      ['text', [filterValue('ADMIN')]],
+    ])(
+      'should only close the menu, without emitting, when the search leaves the chip of a %s filter unchanged',
+      (type, values) => {
+        const localWrapper = mountWithFilter('role', type);
+        localWrapper.vm.onSearch({
+          field: 'role',
+          values: [filterValue('ADMIN')],
+        });
+        const chip = localWrapper.vm.activeFilters[0];
+        localWrapper.vm.isFilterMenuOpen = true;
+
+        localWrapper.vm.onSearch({ field: 'role', values });
+
+        expect(localWrapper.emitted('update:filters')).toHaveLength(1);
+        expect(localWrapper.vm.activeFilters).toEqual([chip]);
+        expect(localWrapper.vm.isFilterMenuOpen).toBe(false);
+      }
+    );
+
+    it.each([
+      ['list', 'C', ['A', 'B', 'C']],
+      ['tree', 'C', ['A', 'B', 'C']],
+      ['text', 'C', ['C']],
+      ['list', 'A', ['A', 'B']],
+    ])(
+      'should replace every chip of the field restored from a URL by a single one for a %s filter searched with %s',
+      (type, search, expected) => {
+        const restored = (raw) => ({
+          ...makeFilter(`restored-${raw}`, 'role', type),
+          values: [filterValue(raw)],
+        });
+        const other = { ...dateFilter, values: [filterValue('2026')] };
+        const localWrapper = mountWithFilter('role', type, {
+          filters: [restored('A'), other, restored('B')],
+        });
+
+        localWrapper.vm.onSearch({
+          field: 'role',
+          values: [filterValue(search)],
+        });
+
+        expect(localWrapper.emitted('update:filters')).toHaveLength(1);
+        expect(localWrapper.vm.activeFilters.map((f) => f.name)).toEqual([
+          'role',
+          'createdAt',
+        ]);
+        expect(localWrapper.vm.activeFilters[0].values.map(String)).toEqual(
+          expected
+        );
+      }
+    );
 
     it('should copy the type and options from the selected filter onto the new entry', () => {
       wrapper.vm.selectedFilterName = 'username';
