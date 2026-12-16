@@ -400,6 +400,71 @@ describe('Test component: GenericTree', () => {
       expect(event.stopPropagation).toHaveBeenCalledTimes(3);
       expect(selectableWrapper.vm.tickedNodes).toEqual(['file-1']);
     });
+
+    it('should not tick a node of a non-selectable type, and let its click reach the tree to expand it', () => {
+      const event = createMockEvent();
+      const tree = mountComponent({
+        tickeable: true,
+        nodeTypes: [{ type: 'folder', selectable: false }],
+      });
+
+      tree.vm.toggleNodeSelection('folder-1', event);
+      tree.vm.toggleNodeSelection('file-1', event);
+
+      expect(tree.vm.tickedNodes).toEqual(['file-1']);
+      expect(tree.emitted('update:ticked')).toEqual([[['file-1']]]);
+      expect(event.stopPropagation).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('Test function: onSelectedUpdate', () => {
+    it('should select the node reported by q-tree in a tree that is not tickeable', async () => {
+      wrapper.vm.onSelectedUpdate('file-1');
+      await nextTick();
+
+      expect(wrapper.vm.selectedNode).toEqual('file-1');
+      expect(wrapper.emitted('update:selected')).toEqual([['file-1']]);
+    });
+
+    it('should tick the node reported by q-tree in a tickeable tree, without selecting it', async () => {
+      const tree = mountComponent({ tickeable: true });
+
+      tree.vm.onSelectedUpdate('file-1');
+      await nextTick();
+      tree.vm.onSelectedUpdate('file-1');
+      await nextTick();
+
+      expect(tree.vm.selectedNode).toEqual('');
+      expect(tree.emitted('update:selected')).toBeFalsy();
+      expect(tree.emitted('update:ticked')).toEqual([[['file-1']], [[]]]);
+    });
+  });
+
+  describe('Test function: isTickable', () => {
+    it('should tick the nodes of a selectable type in a tickeable tree only', () => {
+      const tree = mountComponent({
+        tickeable: true,
+        nodeTypes: [{ type: 'folder', selectable: false }],
+      });
+
+      expect(tree.vm.isTickable('file')).toBe(true);
+      expect(tree.vm.isTickable('folder')).toBe(false);
+      expect(wrapper.vm.isTickable('file')).toBe(false);
+    });
+  });
+
+  describe('Test computed: treeSelected', () => {
+    it('should hand the selected node to q-tree in a tree that is not tickeable', () => {
+      const tree = mountComponent({ selected: 'file-1' });
+
+      expect(tree.vm.treeSelected).toEqual('file-1');
+    });
+
+    it('should ignore the selected node in a tickeable tree, so q-tree reports it on Enter', () => {
+      const tree = mountComponent({ tickeable: true, selected: 'file-1' });
+
+      expect(tree.vm.treeSelected).toEqual('');
+    });
   });
 
   describe('Test watch: props.ticked', () => {
