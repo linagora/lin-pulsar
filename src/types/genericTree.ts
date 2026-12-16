@@ -44,7 +44,8 @@ export interface TreeProps<T> extends CommonComponentProps, DisplayAclProps {
    */
   nodeTypes: TreeNodeType[];
   /**
-   * The key of the selected node (v-model).
+   * The key of the selected node (v-model). Ignored in tickeable mode, where selecting a node ticks
+   * or unticks it instead: the selection does not change.
    */
   selected?: string;
   /**
@@ -67,7 +68,8 @@ export interface TreeProps<T> extends CommonComponentProps, DisplayAclProps {
   filterMethod?: (node: TreeNode<T>, filter: string) => boolean;
   /**
    * Enables checkbox selection mode for the tree.
-   * When true, each node displays a checkbox for selection.
+   * When true, each node of a selectable type displays a checkbox, and clicking the node, or
+   * pressing Enter on it, ticks or unticks it.
    */
   tickeable?: boolean;
   /**
