@@ -61,7 +61,19 @@
         :i18n-scope="localI18nScope"
         @update:selected="updateValue"
         @update:ticked="updateTicked"
-      />
+      >
+        <template #before-tree>
+          <q-chip
+            v-for="chip in selectedChips"
+            :key="chip.key"
+            v-bind="uiChipProps"
+            :label="chip.label"
+            :removable="!isDisabled"
+            :data-cy="`field_${definition.name}_chip_${chip.key}`"
+            @remove="removeChip(chip.key)"
+          />
+        </template>
+      </GenericTree>
       <q-btn
         v-else-if="error && !isLoading"
         v-bind="uiRetryProps"
@@ -78,6 +90,7 @@
 import {
   getNestedValue,
   type LinPulsarQBtnProps,
+  type LinPulsarQChipProps,
   type LinPulsarQFieldProps,
   setNestedValue,
   type TreeNode,
@@ -85,7 +98,7 @@ import {
   useScopedI18n,
   useUiDesign,
 } from '@linagora/lin-pulsar-core';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useApiEndpointContext } from '../../composables/useApiEndpointContext';
 import { fetchAllPages } from '../../services/paginationService';
 import { useTemplatedRoute } from '../../composables/useTemplatedRoute';
@@ -132,6 +145,10 @@ let loadedRoute: string | null = null;
 let abortController: AbortController | undefined;
 /** The parent key of every loaded node, walked to expand the path to the selected node. */
 let parentByKey = new Map<string, string | null>();
+/** Every loaded node by its key, read to label the chips of the selected nodes. */
+const nodesByKey = shallowRef(
+  new Map<string, TreeNode<Record<string, unknown>>>()
+);
 
 /** The keys of the initially expanded nodes, handed to the tree. */
 const expandedKeys = ref<string[]>([]);
@@ -194,6 +211,10 @@ const uiRetryProps = ui<LinPulsarQBtnProps>(
   `${localUiNamespace}.retry-button`,
   'q-btn'
 );
+const uiChipProps = ui<LinPulsarQChipProps>(
+  `${localUiNamespace}.selected-chip`,
+  'q-chip'
+);
 
 /** The input settings with their default values applied. */
 const settings = computed(() => ({
@@ -211,6 +232,23 @@ const settings = computed(() => ({
 
 /** The keys of the selected nodes, as the tree expects them: strings. */
 const selectedKeys = computed(() => localValue.value.map(String));
+
+/**
+ * The chips of the selected nodes, labelled as the tree labels them: an identifier missing from the
+ * tree is labelled with itself, so its chip can still remove it.
+ */
+const selectedChips = computed(() =>
+  selectedKeys.value.map((key) => {
+    const node = nodesByKey.value.get(key);
+
+    return {
+      key,
+      label: node
+        ? t(`GenericTree.types.${node.type}.label`, { ...node.value })
+        : key,
+    };
+  })
+);
 
 /** The selected node key handed to the tree, which ignores it in multiple mode, where nodes are ticked. */
 const selectedKey = computed(() => selectedKeys.value[0] ?? '');
@@ -352,6 +390,7 @@ async function loadNodes(route: string): Promise<void> {
       }
     );
     nodes.value = built.roots;
+    nodesByKey.value = built.nodesByKey;
     parentByKey = built.parentByKey;
     expandedKeys.value = initialExpansion();
   } catch {
@@ -435,6 +474,14 @@ function updateValue(key: string) {
   }
 
   storeValue([key]);
+}
+
+/**
+ * Removes the node of a chip from the selection: in single mode, the selection is cleared.
+ * @param key - The key of the node to remove.
+ */
+function removeChip(key: string) {
+  storeValue(localValue.value.filter((value) => String(value) !== key));
 }
 
 /**
