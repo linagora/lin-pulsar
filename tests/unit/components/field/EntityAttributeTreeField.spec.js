@@ -146,17 +146,27 @@ describe('Test component: EntityAttributeTreeField', () => {
   });
 
   describe('Test ref: localValue', () => {
-    it('should be initialized with the entity value', () => {
+    it('should hold the entity value as a one-item selection, which the entity holds as is', () => {
       mountingOptions.props.entity.scopeId = 'child-1';
       wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
 
-      expect(wrapper.vm.localValue).toEqual('child-1');
+      expect(wrapper.vm.localValue).toEqual(['child-1']);
+      expect(wrapper.vm.entityValue).toEqual('child-1');
     });
 
-    it('should be initialized to null when the entity value is not set', () => {
+    it('should hold no selection when the entity value is an empty string, which the entity holds as null', () => {
+      mountingOptions.props.entity.scopeId = '';
       wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
 
-      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.vm.localValue).toEqual([]);
+      expect(wrapper.vm.entityValue).toBeNull();
+    });
+
+    it('should hold no selection when the entity value is not set, which the entity holds as null', () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(wrapper.vm.localValue).toEqual([]);
+      expect(wrapper.vm.entityValue).toBeNull();
     });
 
     it('should follow the entity value, as the edition page loads it after mounting', async () => {
@@ -166,7 +176,7 @@ describe('Test component: EntityAttributeTreeField', () => {
         entity: { name: 'entity-name', scopeId: 'child-2' },
       });
 
-      expect(wrapper.vm.localValue).toEqual('child-2');
+      expect(wrapper.vm.localValue).toEqual(['child-2']);
       expect(wrapper.vm.selectedKey).toEqual('child-2');
     });
   });
@@ -277,7 +287,7 @@ describe('Test component: EntityAttributeTreeField', () => {
       });
       await flushPromises();
 
-      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.vm.entityValue).toBeNull();
       expect(wrapper.emitted('update:entity').at(-1)).toEqual([
         { kind: 'second', scopeId: null },
       ]);
@@ -326,7 +336,7 @@ describe('Test component: EntityAttributeTreeField', () => {
       await wrapper.setProps({ entity: { kind: 'first', scopeId: 'child-1' } });
       await flushPromises();
 
-      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.vm.entityValue).toBeNull();
       expect(wrapper.emitted('update:entity')).toEqual([
         [{ kind: 'first', scopeId: null }],
       ]);
@@ -350,7 +360,7 @@ describe('Test component: EntityAttributeTreeField', () => {
       await wrapper.setProps({ entity: { kind: 'first', scopeId: 'child-1' } });
       await flushPromises();
 
-      expect(wrapper.vm.localValue).toEqual('child-1');
+      expect(wrapper.vm.entityValue).toEqual('child-1');
       expect(wrapper.emitted('update:entity')).toBeUndefined();
       expect(mockFetchAllPages).toHaveBeenCalledExactlyOnceWith(
         '/api/first/tree',
@@ -419,10 +429,26 @@ describe('Test component: EntityAttributeTreeField', () => {
       });
       await nextTick();
 
-      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.vm.entityValue).toBeNull();
       expect(wrapper.emitted('update:entity').at(-1)).toEqual([
         { name: 'entity-name', kind: 'second', scopeId: null },
       ]);
+    });
+
+    it('should leave an entity value selecting no node as it is when the route changes', async () => {
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.kind }}/tree';
+      mountingOptions.props.entity.kind = 'first';
+      mountingOptions.props.entity.scopeId = '';
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await nextTick();
+
+      await wrapper.setProps({
+        entity: { name: 'entity-name', kind: 'second', scopeId: '' },
+      });
+      await nextTick();
+
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
     });
 
     it('should wait for the declared route dependencies before loading', async () => {
@@ -526,7 +552,7 @@ describe('Test component: EntityAttributeTreeField', () => {
 
       wrapper.vm.clearSelection();
 
-      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.vm.entityValue).toBeNull();
       expect(wrapper.emitted('update:entity')[0]).toEqual([
         { name: 'entity-name', scopeId: null },
       ]);
@@ -595,7 +621,7 @@ describe('Test component: EntityAttributeTreeField', () => {
     it('should store the selected node key and emit the updated entity', () => {
       wrapper.vm.updateValue('child-1');
 
-      expect(wrapper.vm.localValue).toEqual('child-1');
+      expect(wrapper.vm.entityValue).toEqual('child-1');
       expect(wrapper.emitted('update:entity')).toBeTruthy();
       expect(wrapper.emitted('update:entity')[0]).toEqual([
         { name: 'entity-name', scopeId: 'child-1' },
@@ -701,7 +727,7 @@ describe('Test component: EntityAttributeTreeField', () => {
       await flushPromises();
 
       expect(mockFetchAllPages).not.toHaveBeenCalled();
-      expect(wrapper.vm.localValue).toBeNull();
+      expect(wrapper.vm.entityValue).toBeNull();
       expect(wrapper.emitted('update:entity')).toEqual([
         [{ kind: 'second', scopeId: null }],
       ]);
@@ -733,7 +759,7 @@ describe('Test component: EntityAttributeTreeField', () => {
       });
       await flushPromises();
 
-      expect(wrapper.vm.localValue).toEqual('child-1');
+      expect(wrapper.vm.entityValue).toEqual('child-1');
       expect(wrapper.emitted('update:entity')).toBeUndefined();
       expect(mockFetchAllPages).toHaveBeenCalledExactlyOnceWith(
         '/api/first/tree',
@@ -759,7 +785,7 @@ describe('Test component: EntityAttributeTreeField', () => {
       await flushPromises();
 
       expect(wrapper.vm.isAllowedByAcl).toBe(false);
-      expect(wrapper.vm.localValue).toEqual('child-1');
+      expect(wrapper.vm.entityValue).toEqual('child-1');
       expect(wrapper.emitted('update:entity')).toBeUndefined();
       expect(mockFetchAllPages).not.toHaveBeenCalled();
     });
@@ -788,6 +814,259 @@ describe('Test component: EntityAttributeTreeField', () => {
       await flushPromises();
 
       expect(mockFetchAllPages).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Test setting: multiple', () => {
+    beforeEach(() => {
+      mountingOptions.props.definition.inputSettings.multiple = true;
+    });
+
+    it('should hold an empty array when the entity holds no value', () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(wrapper.vm.entityValue).toEqual([]);
+      expect(wrapper.vm.selectedKey).toEqual('');
+    });
+
+    it('should store the ticked node keys as an array and emit the updated entity', async () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.updateTicked(['child-1']);
+      wrapper.vm.updateTicked(['child-1', 'child-2']);
+
+      expect(wrapper.vm.entityValue).toEqual(['child-1', 'child-2']);
+      expect(wrapper.emitted('update:entity')).toEqual([
+        [{ name: 'entity-name', scopeId: ['child-1'] }],
+        [{ name: 'entity-name', scopeId: ['child-1', 'child-2'] }],
+      ]);
+    });
+
+    it('should store an empty array when the last node is unticked', async () => {
+      mountingOptions.props.entity.scopeId = ['child-1'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.updateTicked([]);
+
+      expect(wrapper.emitted('update:entity')[0]).toEqual([
+        { name: 'entity-name', scopeId: [] },
+      ]);
+    });
+
+    it('should keep the selected identifiers missing from the tree, which the tree cannot tick', async () => {
+      mountingOptions.props.entity.scopeId = ['unknown', 'child-1'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.updateTicked(['unknown', 'child-1', 'child-2']);
+
+      expect(wrapper.vm.entityValue).toEqual(['unknown', 'child-1', 'child-2']);
+    });
+
+    it('should hold a single value stored before the setting as a one-item array, without writing it on mount', () => {
+      mountingOptions.props.entity.scopeId = 'child-1';
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(wrapper.vm.entityValue).toEqual(['child-1']);
+      expect(wrapper.vm.selectedKeys).toEqual(['child-1']);
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
+
+    it('should hold each identifier once and drop the null items, without writing them on mount', () => {
+      mountingOptions.props.entity.scopeId = [
+        'child-1',
+        'child-1',
+        null,
+        1,
+        '1',
+      ];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(wrapper.vm.entityValue).toEqual(['child-1', 1]);
+      expect(wrapper.vm.selectedKeys).toEqual(['child-1', '1']);
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
+
+    it('should read empty strings as no selection', () => {
+      mountingOptions.props.entity.scopeId = ['', 'child-1'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(wrapper.vm.entityValue).toEqual(['child-1']);
+    });
+
+    it('should read a value holding only empty items as an empty array, which the required rule refuses', () => {
+      mountingOptions.props.entity.scopeId = [null];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      expect(wrapper.vm.entityValue).toEqual([]);
+
+      mountingOptions.props.entity.scopeId = [''];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      expect(wrapper.vm.entityValue).toEqual([]);
+    });
+
+    it('should follow an outside value, as the edition page loads it after mounting, and expand its paths', async () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      await wrapper.setProps({
+        entity: { name: 'entity-name', scopeId: ['child-2'] },
+      });
+
+      expect(wrapper.vm.entityValue).toEqual(['child-2']);
+      expect(wrapper.vm.expandedKeys).toEqual(['child-2', 'root']);
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
+
+    it('should read an empty string value as an empty array', () => {
+      mountingOptions.props.entity.scopeId = '';
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(wrapper.vm.entityValue).toEqual([]);
+    });
+
+    it('should write the selection without duplicates on the next change', async () => {
+      mountingOptions.props.entity.scopeId = ['unknown', 'unknown', 'child-1'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.updateTicked(['unknown', 'child-1', 'child-2']);
+
+      expect(wrapper.emitted('update:entity')[0]).toEqual([
+        { name: 'entity-name', scopeId: ['unknown', 'child-1', 'child-2'] },
+      ]);
+    });
+
+    it('should ignore a selection reported by the tree, as only ticking changes the value', async () => {
+      mountingOptions.props.entity.scopeId = ['child-2'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.updateValue('child-1');
+
+      expect(wrapper.vm.entityValue).toEqual(['child-2']);
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
+
+    it('should keep the order of the value and append the newly ticked nodes', async () => {
+      mountingOptions.props.entity.scopeId = ['child-1', 'unknown', 'root'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.updateTicked(['child-1', 'unknown', 'root', 'child-2']);
+      wrapper.vm.updateTicked(['unknown', 'root', 'child-2']);
+
+      expect(wrapper.emitted('update:entity')).toEqual([
+        [
+          {
+            name: 'entity-name',
+            scopeId: ['child-1', 'unknown', 'root', 'child-2'],
+          },
+        ],
+        [{ name: 'entity-name', scopeId: ['unknown', 'root', 'child-2'] }],
+      ]);
+    });
+
+    it('should keep a selected node the tree does not render, under a cycle of parents', async () => {
+      mockFetchAllPages.mockResolvedValue([
+        ...flatNodes,
+        { id: 'cycle-a', parentId: 'cycle-b', type: 'LEAF' },
+        { id: 'cycle-b', parentId: 'cycle-a', type: 'LEAF' },
+      ]);
+      mountingOptions.props.entity.scopeId = ['cycle-a'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.updateTicked(['cycle-a', 'root']);
+
+      expect(wrapper.vm.entityValue).toEqual(['cycle-a', 'root']);
+    });
+
+    it('should take the form of the setting when the definition switches it', async () => {
+      mountingOptions.props.entity.scopeId = 'child-1';
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      await wrapper.setProps({
+        definition: {
+          ...mountingOptions.props.definition,
+          inputSettings: {
+            ...mountingOptions.props.definition.inputSettings,
+            multiple: false,
+          },
+        },
+      });
+
+      expect(wrapper.vm.entityValue).toEqual('child-1');
+      expect(wrapper.vm.selectedKeys).toEqual(['child-1']);
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
+
+    it('should hand the selected keys to the tree as ticked keys', () => {
+      mountingOptions.props.entity.scopeId = ['child-1', 2];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(wrapper.vm.selectedKeys).toEqual(['child-1', '2']);
+    });
+
+    it('should expand the paths to every selected node', async () => {
+      mountingOptions.props.entity.scopeId = ['child-1', 'child-2'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      expect(wrapper.vm.expandedKeys).toEqual(['child-1', 'root', 'child-2']);
+    });
+
+    it('should keep the expansion when the entity echoes the ticked keys back', async () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+      wrapper.vm.updateTicked(['child-1']);
+      wrapper.vm.expandedKeys = ['root', 'child-1'];
+
+      await wrapper.setProps({
+        entity: { name: 'entity-name', scopeId: ['child-1'] },
+      });
+
+      expect(wrapper.vm.expandedKeys).toEqual(['root', 'child-1']);
+    });
+
+    it('should reset the value to an empty array on clear', () => {
+      mountingOptions.props.entity.scopeId = ['child-1'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      wrapper.vm.clearSelection();
+
+      expect(wrapper.vm.entityValue).toEqual([]);
+      expect(wrapper.emitted('update:entity')[0]).toEqual([
+        { name: 'entity-name', scopeId: [] },
+      ]);
+    });
+
+    it('should do nothing on clear when nothing is selected', () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      wrapper.vm.clearSelection();
+
+      expect(wrapper.emitted('update:entity')).toBeFalsy();
+    });
+
+    it('should reset the value to an empty array when the route changes', async () => {
+      mountingOptions.props.definition.inputSettings.route =
+        '/api/{{ entity.kind }}/tree';
+      mountingOptions.props.entity.kind = 'first';
+      mountingOptions.props.entity.scopeId = ['child-1'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await nextTick();
+
+      await wrapper.setProps({
+        entity: { name: 'entity-name', kind: 'second', scopeId: ['child-1'] },
+      });
+      await nextTick();
+
+      expect(wrapper.vm.entityValue).toEqual([]);
+      expect(wrapper.emitted('update:entity').at(-1)).toEqual([
+        { name: 'entity-name', kind: 'second', scopeId: [] },
+      ]);
     });
   });
 });

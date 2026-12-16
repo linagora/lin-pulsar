@@ -393,13 +393,8 @@ watch(
 watch(
   () => props.ticked,
   (newTicked: string[] | undefined) => {
-    if (!newTicked || newTicked.length === 0) {
-      tickedNodes.value = [];
-      return;
-    }
-
-    const nodeKeys = Object.keys(treeNodeRecord.value);
-    tickedNodes.value = newTicked.filter((str) => nodeKeys.includes(str));
+    // The keys missing from the tree are kept: the ticked keys belong to the parent.
+    tickedNodes.value = newTicked ? [...newTicked] : [];
   },
   { immediate: true }
 );

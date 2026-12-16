@@ -28,7 +28,7 @@
   <!-- v8 ignore start -->
   <q-field
     v-if="isAllowedByAcl"
-    :model-value="localValue"
+    :model-value="entityValue"
     :data-cy="`field_${definition.name}`"
     class="entity-attribute-tree-field"
     stack-label
@@ -52,12 +52,15 @@
         :nodes="nodes"
         :node-types="settings.nodeTypes"
         :selected="selectedKey"
+        :tickeable="isMultiple"
+        :ticked="selectedKeys"
         :expanded="expandedKeys"
         selected-icon
         :search-enabled="settings.searchEnabled"
         :ui-namespace="localUiNamespace"
         :i18n-scope="localI18nScope"
         @update:selected="updateValue"
+        @update:ticked="updateTicked"
       />
       <q-btn
         v-else-if="error && !isLoading"
@@ -133,9 +136,58 @@ let parentByKey = new Map<string, string | null>();
 /** The keys of the initially expanded nodes, handed to the tree. */
 const expandedKeys = ref<string[]>([]);
 
-const localValue = ref(
-  getNestedValue(props.entity, props.definition.name) ?? null
+/** Whether the value is an array of node keys rather than a single one. */
+const isMultiple = computed(
+  () => props.definition.inputSettings?.multiple ?? false
 );
+
+/**
+ * Tells whether a value or an item selects no node: `null`, `undefined` or an empty string.
+ * @param value - The value or item to test.
+ * @returns True when it selects no node.
+ */
+function isEmpty(value: unknown): boolean {
+  return value == null || value === '';
+}
+
+/**
+ * Reads an entity value as the selected identifiers, each once and no empty item: the items of an
+ * array in multiple mode, a single value from before the setting included, and the value itself in
+ * single mode.
+ * @param value - The entity value.
+ * @returns The selected identifiers.
+ */
+function normalize(value: unknown): unknown[] {
+  const items = isMultiple.value && Array.isArray(value) ? value : [value];
+  const keys = new Set<string>();
+
+  // `1` and `'1'` are one node: the first item is kept.
+  return items.filter((item) => {
+    const key = String(item);
+    if (isEmpty(item) || keys.has(key)) {
+      return false;
+    }
+    keys.add(key);
+    return true;
+  });
+}
+
+/** The selected identifiers, in single mode too. */
+const localValue = ref<unknown[]>(
+  normalize(getNestedValue(props.entity, props.definition.name))
+);
+
+/** The selection in the form the entity holds it: the array in multiple mode, its item or `null` otherwise. */
+const entityValue = computed(() =>
+  isMultiple.value ? localValue.value : (localValue.value[0] ?? null)
+);
+
+// A definition switching the setting reads the entity value again in the new form, writing nothing.
+watch(isMultiple, () => {
+  localValue.value = normalize(
+    getNestedValue(props.entity, props.definition.name)
+  );
+});
 
 const uiProps = ui<LinPulsarQFieldProps>(localUiNamespace, 'q-field');
 const uiRetryProps = ui<LinPulsarQBtnProps>(
@@ -157,10 +209,11 @@ const settings = computed(() => ({
   ignoreRules: props.definition.inputSettings?.ignoreRules ?? false,
 }));
 
-/** The selected node key handed to the tree, which expects a string key. */
-const selectedKey = computed(() =>
-  localValue.value == null ? '' : String(localValue.value)
-);
+/** The keys of the selected nodes, as the tree expects them: strings. */
+const selectedKeys = computed(() => localValue.value.map(String));
+
+/** The selected node key handed to the tree, which ignores it in multiple mode, where nodes are ticked. */
+const selectedKey = computed(() => selectedKeys.value[0] ?? '');
 
 const apiEndpointContext = useApiEndpointContext();
 
@@ -201,8 +254,8 @@ const isDisabled = computed(
 watch(
   () => getNestedValue(props.entity, props.definition.name),
   (newValue) => {
-    const value = newValue ?? null;
-    if (value === localValue.value) {
+    const value = normalize(newValue);
+    if (isSameValue(value, localValue.value)) {
       return;
     }
 
@@ -212,6 +265,19 @@ watch(
     expandedKeys.value = initialExpansion();
   }
 );
+
+/**
+ * Compares two selections by their items, as the entity echoes a ticked array back as a copy.
+ * @param value - The selection read from the entity.
+ * @param current - The selection held by the field.
+ * @returns Whether both select the same nodes.
+ */
+function isSameValue(value: unknown[], current: unknown[]): boolean {
+  return (
+    value.length === current.length &&
+    value.every((item, index) => item === current[index])
+  );
+}
 
 /**
  * Follows the rendered route once its dependencies are satisfied. The selection belongs to the route: it is dropped
@@ -311,36 +377,50 @@ function retry() {
 }
 
 /**
- * Computes the nodes initially expanded: the path to the selected node when the field holds a
+ * Computes the nodes initially expanded: the paths to the selected nodes when the field holds a
  * value, as on an edition form, otherwise the root nodes alone, so the first level is visible.
  * @returns The keys of the nodes to expand.
  */
 function initialExpansion(): string[] {
-  const keys: string[] = [];
-  let key: string | null = selectedKey.value || null;
+  const keys = new Set<string>();
 
-  while (key !== null && parentByKey.has(key) && !keys.includes(key)) {
-    keys.push(key);
-    key = parentByKey.get(key) ?? null;
+  for (const selected of selectedKeys.value) {
+    let key: string | null = selected;
+
+    // A key already walked ends the walk: the rest of its path is expanded, or it is a cycle.
+    while (key !== null && parentByKey.has(key) && !keys.has(key)) {
+      keys.add(key);
+      key = parentByKey.get(key) ?? null;
+    }
   }
 
-  return keys.length > 0 ? keys : nodes.value.map((root) => root.key);
+  return keys.size > 0 ? [...keys] : nodes.value.map((root) => root.key);
 }
 
 /**
  * Drops the selected value and the entity's: on clear when the design enables the q-field
  * `clearable` button, and when the route changes, since the value belongs to a tree that no
- * longer applies.
+ * longer applies. An entity value selecting no node, such as `''`, is left as it is: it holds no
+ * node of another tree.
  */
 function clearSelection() {
-  if (localValue.value === null) {
+  if (selectedKeys.value.length === 0) {
     return;
   }
 
-  localValue.value = null;
+  storeValue([]);
+}
+
+/**
+ * Stores a selection on the field and on the entity, in the form the entity holds it, and emits
+ * the 'update:entity' event.
+ * @param selection - The selected identifiers.
+ */
+function storeValue(selection: unknown[]) {
+  localValue.value = selection;
   emits(
     'update:entity',
-    setNestedValue(props.entity, props.definition.name, null)
+    setNestedValue(props.entity, props.definition.name, entityValue.value)
   );
 }
 
@@ -349,15 +429,26 @@ function clearSelection() {
  * @param key - The key of the selected node.
  */
 function updateValue(key: string) {
-  if (!key || key === selectedKey.value) {
+  // With multiple, only ticking changes the value: a selection the tree reports is ignored.
+  if (isMultiple.value || !key || key === selectedKey.value) {
     return;
   }
 
-  localValue.value = key;
-  emits(
-    'update:entity',
-    setNestedValue(props.entity, props.definition.name, key)
-  );
+  storeValue([key]);
+}
+
+/**
+ * Stores the ticked node keys on the entity in multiple mode, keeping the order of the value and
+ * appending the newly ticked nodes. The tree hands back the selected identifiers it does not
+ * render, so only their chip removes them.
+ * @param keys - The keys of the ticked nodes.
+ */
+function updateTicked(keys: string[]) {
+  const ticked = new Set(keys);
+  const kept = localValue.value.filter((value) => ticked.has(String(value)));
+  const keptKeys = new Set(kept.map(String));
+
+  storeValue([...kept, ...keys.filter((key) => !keptKeys.has(key))]);
 }
 </script>
 
