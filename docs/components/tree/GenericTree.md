@@ -24,13 +24,13 @@ It renders a hierarchical tree from provided nodes, with per-type icon support, 
 | `nodeTypes`     | `TreeNodeType[]`                               | Yes      | -       | Node type definitions with associated actions and selectable flag                                                                                                                                                                                                                                                                                                    |
 | `uiNamespace`   | `string`                                       | Yes      | -       | UI design namespace for custom styling                                                                                                                                                                                                                                                                                                                               |
 | `i18nScope`     | `string`                                       | Yes      | -       | i18n scope for translations                                                                                                                                                                                                                                                                                                                                          |
-| `selected`      | `string`                                       | No       | -       | The key of the selected node (v-model).                                                                                                                                                                                                                                                                                                                              |
+| `selected`      | `string`                                       | No       | -       | The key of the selected node (v-model); ignored in tickeable mode, where selecting a node ticks it instead.                                                                                                                                                                                                                                                          |
 | `selectedIcon`  | `boolean`                                      | No       | `false` | Displays a check icon next to the selected node label and highlights its row. The icon defaults to a positive `check`, customizable under `GenericTree.selected-icon.q-icon`.                                                                                                                                                                                        |
 | `expanded`      | `string[]`                                     | No       | -       | Controls the expanded nodes. When absent, the tree manages its expansion on its own and `q-tree.defaultExpandAll` applies; when given, it sets the expansion (ignoring `defaultExpandAll`) and user folding applies on top. In both modes, the tree fully expands while a filter is typed to keep the matches visible, and restores the previous expansion on clear. |
 | `searchEnabled` | `boolean`                                      | No       | -       | Displays the built-in filter input field when `true`.                                                                                                                                                                                                                                                                                                                |
 | `filterMethod`  | `(node: QTreeNode, filter: string) => boolean` | No       | -       | Custom filter function applied to the tree when `searchEnabled` is `true`. Defaults to matching the translated node labels, ignoring case.                                                                                                                                                                                                                           |
 | `tickeable`     | `boolean`                                      | No       | -       | Enables checkbox selection mode for multi-node selection.                                                                                                                                                                                                                                                                                                            |
-| `ticked`        | `string[]`                                     | No       | -       | Array of selected node keys for checkbox mode (v-model:ticked).                                                                                                                                                                                                                                                                                                      |
+| `ticked`        | `string[]`                                     | No       | -       | Array of selected node keys for checkbox mode (v-model:ticked); the keys missing from the tree are kept.                                                                                                                                                                                                                                                             |
 | `acl`           | `AclRule`                                      | No       | -       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                                                                                                                                                                                                         |
 | `entity`        | `unknown`                                      | No       | -       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one                                                                                                                                                                                                           |
 
@@ -40,7 +40,7 @@ It renders a hierarchical tree from provided nodes, with per-type icon support, 
 
 | Event             | Payload     | Description                                                                                                                         |
 | ----------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `update:selected` | `string`    | Emitted when the selected node changes. Used for `v-model:selected` two-way binding.                                                |
+| `update:selected` | `string`    | Emitted when the selected node changes; in tickeable mode, the user ticks nodes instead. Used for `v-model:selected`.               |
 | `update:ticked`   | `string[]`  | Emitted when checkbox selection changes. Used for `v-model:ticked`.                                                                 |
 | `click:{action}`  | `QTreeNode` | Emitted when the user clicks on an action in the context menu. `{action}` is the action name (e.g. `click:delete`, `click:rename`). |
 
@@ -70,8 +70,11 @@ When `tickeable` is set to `true`, the component enables a checkbox-based multi-
 
 ### How it works
 
-- **Checkboxes:** Each tree node displays a checkbox when `tickeable` is enabled.
-- **Node click:** Clicking anywhere on a node (label, icon, or row) toggles the checkbox state.
+- **Checkboxes:** Each tree node displays a checkbox when `tickeable` is enabled, except the nodes of a non-selectable
+  type.
+- **Node click:** Clicking a node (label, icon, or row), or pressing Enter on it, toggles the checkbox state instead of
+  selecting the node, which keeps the link look (cursor, hover, focus) of a selectable node. Clicking a node of a
+  non-selectable type expands or collapses it.
 - **Controlled component:** The `ticked` prop controls the checked state and must follow Vue's v-model pattern.
 - **Events:** The `update:ticked` event emits the updated array of selected node keys.
 
@@ -132,10 +135,11 @@ const nodeTypes: TreeNodeType[] = [
 
 ### Interaction Rules
 
-1. **Checkbox click:** Clicking the checkbox toggles selection.
+1. **Checkbox click:** Clicking the checkbox, or pressing Space or Enter while it has the focus, toggles selection.
 2. **Node row click:** Clicking anywhere else on the node row also toggles selection.
 3. **No implicit selection:** Only the clicked node's state changes; parent/child nodes are not automatically selected or deselected.
 4. **Controlled updates:** The parent component controls all ticked state via the `ticked` prop and receives updates via `update:ticked` event.
+5. **Non-selectable node types:** A node of a type declared with `selectable: false` has no checkbox and cannot be ticked: clicking it expands or collapses it.
 
 ### Styling Notes
 
@@ -161,7 +165,8 @@ Use `v-model:selected` to keep the parent in sync with the currently selected no
 <GenericTree v-model:selected="currentNodeKey" :nodes="nodes" ... />
 ```
 
-When the user clicks a node in the tree, the component emits `update:selected` with the corresponding key.
+When the user clicks a node in the tree, the component emits `update:selected` with the corresponding key, except in
+tickeable mode, where the click ticks or unticks the node.
 
 ### Non-selectable node types
 
@@ -273,6 +278,7 @@ This conversion is handled internally by `GenericTree` — consumers simply pass
 | Slot           | Scope                 | Description                                                     |
 | -------------- | --------------------- | --------------------------------------------------------------- |
 | `node-actions` | `{ node: QTreeNode }` | Rendered at the end of every node header, after the action menu |
+| `before-tree`  | -                     | Rendered between the search input and the tree                  |
 
 ---
 
