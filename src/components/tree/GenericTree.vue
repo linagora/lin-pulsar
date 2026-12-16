@@ -43,7 +43,7 @@
     />
 
     <q-tree
-      v-model:selected="selectedNode"
+      :selected="treeSelected"
       class="tree"
       :nodes="quasarNodes"
       node-key="key"
@@ -55,6 +55,7 @@
       :no-nodes-label="t('noNodesLabel')"
       :no-results-label="t('noResultsLabel')"
       data-cy="generic-tree"
+      @update:selected="onSelectedUpdate"
       @update:expanded="onExpandedUpdate"
     >
       <template #default-header="prop">
@@ -63,12 +64,12 @@
           @click="toggleNodeSelection(prop.node.key, $event)"
         >
           <q-checkbox
-            v-if="props.tickeable"
+            v-if="isTickable(prop.node.type)"
             :model-value="tickedNodes.includes(prop.node.key)"
             v-bind="uiProps.checkbox"
             class="tree-header-checkbox"
             :data-cy="`generic-tree-checkbox-${prop.node.key}`"
-            @click="toggleNodeSelection(prop.node.key, $event)"
+            @update:model-value="toggleNodeSelection(prop.node.key)"
           />
           <q-icon
             v-if="uiProps.types[prop.node.type]?.icon?.name"
@@ -81,7 +82,7 @@
           >
             {{ t(`types.${prop.node.type}.label`, { ...prop.node.value }) }}
             <q-icon
-              v-if="props.selectedIcon && prop.node.key === selectedNode"
+              v-if="props.selectedIcon && prop.node.key === treeSelected"
               v-bind="uiProps.selectedIcon"
               class="q-ml-xs tree-header-selected-icon"
               :data-cy="`tree-selected-icon-${prop.node.key}`"
@@ -188,15 +189,17 @@ const { t } = useScopedI18n(`${props.i18nScope}.GenericTree`);
 const { toQTreeNodes } = useTree();
 
 /**
- * Toggles the selection state of a node.
+ * Toggles the selection state of a node. A node of a non-selectable type is never ticked: its click
+ * reaches the tree, which expands it.
  * @param nodeKey The key of the node to toggle.
- * @param event The mouse event on the checkbox or on the node.
+ * @param event The click on the node header, stopped so that q-tree does not handle it too; none
+ * from the checkbox, which stops its own events, nor when q-tree reports the node as selected.
  */
-function toggleNodeSelection(nodeKey: string, event: PointerEvent): void {
-  if (!props.tickeable) {
+function toggleNodeSelection(nodeKey: string, event?: Event): void {
+  if (!isTickable(treeNodeRecord.value[nodeKey]?.type)) {
     return;
   }
-  event.stopPropagation();
+  event?.stopPropagation();
   const index = tickedNodes.value.indexOf(nodeKey);
   if (index > -1) {
     tickedNodes.value.splice(index, 1);
@@ -204,6 +207,31 @@ function toggleNodeSelection(nodeKey: string, event: PointerEvent): void {
     tickedNodes.value.push(nodeKey);
   }
   emit('update:ticked', [...tickedNodes.value]);
+}
+
+/**
+ * Tells whether the nodes of a type carry a checkbox: in a tickeable tree, unless the type is
+ * declared non-selectable.
+ * @param type - The type of the node.
+ * @returns Whether the node can be ticked.
+ */
+function isTickable(type: string | undefined): boolean {
+  return !!props.tickeable && !nonSelectableTypes.value.has(type ?? '');
+}
+
+/**
+ * Applies the selection q-tree reports on Enter or on a click outside the header slot. A tickeable
+ * tree ticks or unticks the node instead: it still binds the selection, so that q-tree renders its
+ * selectable nodes as links (cursor, hover and focus).
+ * @param key - The key of the node q-tree selects.
+ */
+function onSelectedUpdate(key: string): void {
+  if (props.tickeable) {
+    toggleNodeSelection(key);
+    return;
+  }
+
+  selectedNode.value = key;
 }
 
 /**
@@ -259,6 +287,14 @@ const resolvedActionsByType: Ref<Record<string, string[]>> = ref({});
 const treeNodeRecord: Ref<Record<string, TreeNode<unknown>>> = ref({});
 const selectedNode = ref<string>(props.selected || '');
 const expandedNodes = ref<string[]>(props.expanded ? [...props.expanded] : []);
+
+/**
+ * The node q-tree shows as selected: none in a tickeable tree, where selecting a node ticks it, so
+ * that q-tree, which reports no selection of its selected node, reports every node on Enter.
+ */
+const treeSelected = computed(() =>
+  props.tickeable ? '' : selectedNode.value
+);
 
 /**
  * Keeps the controlled expansion in sync with the user folding and unfolding nodes.
