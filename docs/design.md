@@ -1521,8 +1521,12 @@ the field namespace.
       "retry-button": {
         "q-btn": { "flat": true, "color": "primary" }
       },
+      "selected-chip": {
+        "q-chip": { "color": "primary", "textColor": "white" }
+      },
       "GenericTree": {
         "q-tree": {},
+        "q-checkbox": {},
         "selected-icon": {
           "q-icon": { "name": "check", "color": "positive" }
         },

@@ -288,7 +288,7 @@ Breaking changes come with a migration guide:
 - [`0.3.x` → `0.4.0`](./docs/migrations/0.3.X-0.4.0.md): ACL of the components and pages, with
   `@linagora/lin-pulsar-core` `0.1.17`
 - [`0.4.x` → `0.5.0`](./docs/migrations/0.4.X-0.5.0.md): actions column of `GenericTablePage` rendered only when a row
-  has an action
+  has an action, selection of a tickeable `GenericTree`
 
 ---
 
