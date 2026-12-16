@@ -160,6 +160,7 @@ describe('Test component: EntityAttributeTreeField', () => {
 
       expect(wrapper.vm.localValue).toEqual([]);
       expect(wrapper.vm.entityValue).toBeNull();
+      expect(wrapper.vm.selectedChips).toEqual([]);
     });
 
     it('should hold no selection when the entity value is not set, which the entity holds as null', () => {
@@ -924,6 +925,7 @@ describe('Test component: EntityAttributeTreeField', () => {
       wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
 
       expect(wrapper.vm.entityValue).toEqual([]);
+      expect(wrapper.vm.selectedChips).toEqual([]);
     });
 
     it('should write the selection without duplicates on the next change', async () => {
@@ -1066,6 +1068,80 @@ describe('Test component: EntityAttributeTreeField', () => {
       expect(wrapper.vm.entityValue).toEqual([]);
       expect(wrapper.emitted('update:entity').at(-1)).toEqual([
         { name: 'entity-name', kind: 'second', scopeId: [] },
+      ]);
+    });
+  });
+
+  describe('Test computed: selectedChips', () => {
+    it('should list no chip when nothing is selected', async () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      expect(wrapper.vm.selectedChips).toEqual([]);
+    });
+
+    it('should label the chip of the selected node as the tree does, in single mode', async () => {
+      mountingOptions.props.entity.scopeId = 'child-1';
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      expect(wrapper.vm.selectedChips).toEqual([
+        { key: 'child-1', label: 'GenericTree.types.LEAF.label' },
+      ]);
+      expect(mockT).toHaveBeenCalledWith(
+        'GenericTree.types.LEAF.label',
+        flatNodes[1]
+      );
+    });
+
+    it('should list one chip per selected node, an identifier missing from the tree labelled with itself', async () => {
+      mountingOptions.props.definition.inputSettings.multiple = true;
+      mountingOptions.props.entity.scopeId = ['root', 'unknown'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      expect(wrapper.vm.selectedChips).toEqual([
+        { key: 'root', label: 'GenericTree.types.ROOT.label' },
+        { key: 'unknown', label: 'unknown' },
+      ]);
+    });
+
+    it('should resolve the chip design under the field namespace', () => {
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      expect(mockUi).toHaveBeenCalledWith(
+        'namespace.scopeId.selected-chip',
+        'q-chip'
+      );
+    });
+  });
+
+  describe('Test function: removeChip', () => {
+    it('should clear the value in single mode', () => {
+      mountingOptions.props.entity.scopeId = 'child-1';
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+
+      wrapper.vm.removeChip('child-1');
+
+      expect(wrapper.vm.entityValue).toBeNull();
+      expect(wrapper.emitted('update:entity')[0]).toEqual([
+        { name: 'entity-name', scopeId: null },
+      ]);
+    });
+
+    it('should remove the node from the selection in multiple mode, an identifier missing from the tree included', async () => {
+      mountingOptions.props.definition.inputSettings.multiple = true;
+      mountingOptions.props.entity.scopeId = [1, 'unknown', 'child-1'];
+      wrapper = shallowMount(EntityAttributeTreeField, mountingOptions);
+      await flushPromises();
+
+      wrapper.vm.removeChip('unknown');
+      wrapper.vm.removeChip('1');
+
+      expect(wrapper.vm.entityValue).toEqual(['child-1']);
+      expect(wrapper.emitted('update:entity')).toEqual([
+        [{ name: 'entity-name', scopeId: [1, 'child-1'] }],
+        [{ name: 'entity-name', scopeId: ['child-1'] }],
       ]);
     });
   });

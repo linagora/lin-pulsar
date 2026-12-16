@@ -42,6 +42,8 @@
       v-bind="uiProps.filterInput"
     />
 
+    <slot name="before-tree" />
+
     <q-tree
       :selected="treeSelected"
       class="tree"
