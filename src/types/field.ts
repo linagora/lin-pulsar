@@ -519,4 +519,11 @@ export interface FieldTreeSettings extends FieldSettings {
    * @default 50
    */
   nodesQuerySize?: number;
+
+  /**
+   * Whether several nodes can be selected: the value is then an array of node identifiers, an empty
+   * array when nothing is selected, and clicking a node ticks or unticks it.
+   * @default false
+   */
+  multiple?: boolean;
 }
