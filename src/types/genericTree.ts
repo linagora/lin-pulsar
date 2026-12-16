@@ -75,7 +75,7 @@ export interface TreeProps<T> extends CommonComponentProps, DisplayAclProps {
   /**
    * Array of ticked node keys (v-model:ticked).
    * Only used when tickeable is true.
-   * Controlled via v-model:ticked pattern.
+   * Controlled via v-model:ticked pattern: the keys missing from the tree are kept.
    */
   ticked?: string[];
 }

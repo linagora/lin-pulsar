@@ -490,14 +490,15 @@ describe('Test component: GenericTree', () => {
       expect(wrapper.vm.tickedNodes).toEqual([]);
     });
 
-    it('should filter out invalid keys that do not exist in the tree', async () => {
-      await wrapper.setProps({
-        ticked: ['folder-1', 'invalid-key', 'file-1'],
-      });
+    it('should keep the keys missing from the tree, as the ticked keys belong to the parent', async () => {
+      const tree = mountComponent({ tickeable: true });
+      await tree.setProps({ ticked: ['folder-1', 'unknown-key'] });
 
-      expect(wrapper.vm.tickedNodes).toContain('folder-1');
-      expect(wrapper.vm.tickedNodes).toContain('file-1');
-      expect(wrapper.vm.tickedNodes).not.toContain('invalid-key');
+      tree.vm.toggleNodeSelection('file-1');
+
+      expect(tree.emitted('update:ticked')).toEqual([
+        [['folder-1', 'unknown-key', 'file-1']],
+      ]);
     });
 
     it('should handle undefined props.ticked', async () => {
@@ -506,22 +507,6 @@ describe('Test component: GenericTree', () => {
       });
 
       expect(wrapper.vm.tickedNodes).toEqual([]);
-    });
-
-    it('should only include keys from the current tree structure', async () => {
-      await wrapper.setProps({
-        ticked: ['folder-1', 'file-1'],
-      });
-      expect(wrapper.vm.tickedNodes).toHaveLength(2);
-
-      // Change the tree structure to remove one node
-      await wrapper.setProps({
-        nodes: [folderNode('folder-1', [])],
-        ticked: ['folder-1', 'file-1'],
-      });
-
-      expect(wrapper.vm.tickedNodes).not.toContain('file-1');
-      expect(wrapper.vm.tickedNodes).toContain('folder-1');
     });
   });
 
