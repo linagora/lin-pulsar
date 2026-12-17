@@ -214,10 +214,35 @@ describe('Test component: DateSearchFilterPanel', () => {
 
     it('should use the fieldName prop as the field in the payload', () => {
       wrapper = mountComponent({ fieldName: 'updatedAt' });
+      wrapper.vm.inputValue = '2024-01-01';
 
       wrapper.vm.onSearch();
 
       expect(wrapper.emitted('search')[0][0].field).toBe('updatedAt');
+    });
+
+    it('should not emit search when the input is empty', () => {
+      wrapper.vm.inputValue = '';
+
+      wrapper.vm.onSearch();
+
+      expect(wrapper.emitted('search')).toBeUndefined();
+    });
+
+    it('should not emit search when the input holds only spaces', () => {
+      wrapper.vm.inputValue = '   ';
+
+      wrapper.vm.onSearch();
+
+      expect(wrapper.emitted('search')).toBeUndefined();
+    });
+
+    it('should not emit search when the input is cleared to null', () => {
+      wrapper.vm.inputValue = null;
+
+      wrapper.vm.onSearch();
+
+      expect(wrapper.emitted('search')).toBeUndefined();
     });
   });
 });
