@@ -29,13 +29,13 @@ The **LinPulsarSmartFilter** component provides a filtering interface with a tog
 
 ## **Events**
 
-| Event               | Payload              | Description                                                                                                                                                     |
-| ------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `update:filters`    | `LinPulsarFilter[]`  | Emitted whenever the user applies a filter, removes one, or clears them all. The payload contains only the filters that have at least one active value applied. |
-| `apply:favorite`    | `LinPulsarFilterSet` | Emitted when a favorite filter set is applied. The payload contains the applied favorite filter set.                                                            |
-| `delete:favorite`   | `LinPulsarFilterSet` | Emitted when a favorite filter set is deleted. The payload contains the deleted favorite filter set.                                                            |
-| `create:favorite`   | -                    | Emitted when the user wants to create a new favorite filter set.                                                                                                |
-| `override:favorite` | -                    | Emitted when the user wants to override an existing favorite filter set.                                                                                        |
+| Event               | Payload              | Description                                                                                                                                                                                                      |
+| ------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `update:filters`    | `LinPulsarFilter[]`  | Emitted whenever the user applies a filter, removes one, or clears them all, but not when a search leaves the chip unchanged. The payload contains only the filters that have at least one active value applied. |
+| `apply:favorite`    | `LinPulsarFilterSet` | Emitted when a favorite filter set is applied. The payload contains the applied favorite filter set.                                                                                                             |
+| `delete:favorite`   | `LinPulsarFilterSet` | Emitted when a favorite filter set is deleted. The payload contains the deleted favorite filter set.                                                                                                             |
+| `create:favorite`   | -                    | Emitted when the user wants to create a new favorite filter set.                                                                                                                                                 |
+| `override:favorite` | -                    | Emitted when the user wants to override an existing favorite filter set.                                                                                                                                         |
 
 ---
 
@@ -54,7 +54,7 @@ When the user applies or removes a filter, the component emits `update:filters`.
 LinPulsarSmartFilter
 ├── Search field (always visible)
 │   ├── Search icon (left)
-│   ├── Active filter chips (one per applied filter)
+│   ├── Active filter chips (one per filter)
 │   └── Dropdown arrow (right)
 └── Dropdown menu (opens on click)
     └── Filter panel
@@ -85,7 +85,7 @@ Switching from one filter to another always resets the editor to its initial sta
 ### Applying a filter
 
 1. The user selects a filter in the left column, fills in the editor, and clicks **Search**.
-2. The component emits `update:filters` with all currently active filters (including the newly applied one).
+2. The component emits `update:filters` with all currently active filters (including the newly applied one). When the search leaves the chip unchanged, nothing is emitted and the steps 3 and 4 are skipped.
 3. The parent updates its state and passes the new array back as `:filters`.
 4. The chip for that filter appears.
 5. The menu closes and the filter selection is reset — reopening the menu shows no filter pre-selected.
@@ -106,7 +106,7 @@ If the user closes the menu without clicking **Search** (clicking outside, press
 
 Each applied filter is displayed as a chip in the search field. The chip shows the filter label and its current value(s).
 
-**A chip appears** when the user clicks **Search** in the editor with at least one value entered — a new, independent chip, even if a chip for the same filter already exists. Searching the same filter multiple times produces multiple separate chips, each with its own value(s), rather than merging into a single chip. Clicking **Search** with an empty editor has no effect — no chip is created.
+**A chip appears** when the user clicks **Search** in the editor with at least one value entered and no chip exists for that filter yet. There is one chip per filter: searching a filter that already has a chip updates that chip instead of adding another one. For a `list` or `tree` filter, the new values are added to the values of the chip, as if they had been ticked together, and a value already in the chip is not added twice. For the other types, the new value replaces the value of the chip. When a URL or a favorite restored several chips for the same filter, the next search on that filter replaces them all with a single chip, built the same way from all their values. A search that leaves the chip unchanged — values already in it, or the same value again — only closes the menu: `update:filters` is not emitted and the table is not reloaded. Clicking **Search** with an empty editor, or with a text, number or date input holding only spaces, has no effect — no chip is created or changed.
 
 **A chip disappears** when the user clicks × on it. The filter's values are cleared and `update:filters` is emitted with the remaining active filters.
 

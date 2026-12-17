@@ -120,7 +120,7 @@ const uiProps: NumberSearchFilterPanelUIProps = {
   searchButton: ui<LinPulsarQBtnProps>(localUiNamespace, 'q-btn'),
 };
 
-const inputValue = ref('');
+const inputValue = ref<string | null>('');
 const isNegation = ref(false);
 const selectedOperatorKey = ref<NumberFilterOperatorKey>('equals');
 
@@ -141,14 +141,19 @@ function buildFilterValue(): LinPulsarFilterValue {
   return new LinPulsarFilterValue(
     isNegation.value,
     OPERATOR_MAP[selectedOperatorKey.value],
-    inputValue.value
+    inputValue.value ?? ''
   );
 }
 
 /**
  * Emits the search event with the constructed filter value.
+ * No-ops when the input is empty or holds only spaces, so that an empty search never creates or changes a chip.
  */
 function onSearch(): void {
+  if (!inputValue.value?.trim()) {
+    return;
+  }
+
   emit('search', {
     field: props.fieldName,
     values: [buildFilterValue()],

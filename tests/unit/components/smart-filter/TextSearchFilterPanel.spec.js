@@ -168,10 +168,35 @@ describe('Test component: TextSearchFilterPanel', () => {
 
     it('should use the fieldName prop as the field in the payload', () => {
       wrapper = mountComponent({ fieldName: 'email' });
+      wrapper.vm.inputValue = 'alice';
 
       wrapper.vm.onSearch();
 
       expect(wrapper.emitted('search')[0][0].field).toBe('email');
+    });
+
+    it('should not emit search when the input is empty', () => {
+      wrapper.vm.inputValue = '';
+
+      wrapper.vm.onSearch();
+
+      expect(wrapper.emitted('search')).toBeUndefined();
+    });
+
+    it('should not emit search when the input holds only spaces', () => {
+      wrapper.vm.inputValue = '   ';
+
+      wrapper.vm.onSearch();
+
+      expect(wrapper.emitted('search')).toBeUndefined();
+    });
+
+    it('should not emit search when the input is cleared to null', () => {
+      wrapper.vm.inputValue = null;
+
+      wrapper.vm.onSearch();
+
+      expect(wrapper.emitted('search')).toBeUndefined();
     });
   });
 });

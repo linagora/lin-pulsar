@@ -183,6 +183,9 @@ import TextSearchFilterPanel from './TextSearchFilterPanel.vue';
 import TreeSearchFilterPanel from './TreeSearchFilterPanel.vue';
 import { useDisplayAcl } from '../../composables/useDisplayAcl';
 
+/** Filter types whose values from successive searches add up in the same chip, as an OR. */
+const MERGED_FILTER_TYPES: LinPulsarFilterType[] = ['list', 'tree'];
+
 const PANEL_COMPONENTS: Record<LinPulsarFilterType, Component> = {
   text: TextSearchFilterPanel,
   number: NumberSearchFilterPanel,
@@ -263,9 +266,13 @@ const currentPanelProps = computed(() => ({
 
 /**
  * Called when a search panel emits a `search` event.
- * Always pushes a new `LinPulsarFilter` entry to `activeFilters`, even if one with the same field name
- * already exists — each search produces its own chip with its own values. No-ops when no filter is
- * selected or values is empty.
+ * Keeps one chip per filter: when the filter has no active chip, pushes a new `LinPulsarFilter` entry
+ * to `activeFilters`. Otherwise, a new entry takes the place of its chips — several of them when they
+ * were restored from a URL or a favorite: for the `list` and `tree` types, its values are those of the
+ * chips followed by the new ones, each value once, as when ticking them together; for the other types,
+ * whose second value would contradict the first one, its values are the new ones.
+ * No-ops when no filter is selected or values is empty. A search that would leave the single chip of
+ * the filter unchanged only closes the menu, without emitting.
  * @param payload - The search payload carrying the target field and new values.
  */
 function onSearch(payload: LinPulsarFilterPanelSearchPayload): void {
@@ -273,15 +280,47 @@ function onSearch(payload: LinPulsarFilterPanelSearchPayload): void {
     return;
   }
 
-  activeFilters.push(
-    new LinPulsarFilter(
-      payload.field,
-      selectedFilter.value?.type,
-      selectedFilter.value?.options,
-      payload.values,
-      selectedFilter.value?.dynamicLabelOptions
+  const chips = activeFilters.filter((filter) => filter.name === payload.field);
+  const currentValues = chips.flatMap((filter) => filter.values);
+  const values = MERGED_FILTER_TYPES.includes(selectedFilter.value.type)
+    ? [...currentValues, ...payload.values].filter(
+        (value, index, all) =>
+          all.findIndex((other) => other.toString() === value.toString()) ===
+          index
+      )
+    : payload.values;
+
+  if (
+    chips.length === 1 &&
+    values.length === currentValues.length &&
+    values.every(
+      (value, index) => value.toString() === currentValues[index].toString()
     )
+  ) {
+    isFilterMenuOpen.value = false;
+    return;
+  }
+
+  // A new instance, hence a new id, so that the chip is rendered again with its new values.
+  const filter = new LinPulsarFilter(
+    payload.field,
+    selectedFilter.value.type,
+    selectedFilter.value.options,
+    values,
+    selectedFilter.value.dynamicLabelOptions
   );
+
+  if (chips.length === 0) {
+    activeFilters.push(filter);
+  } else {
+    activeFilters = activeFilters.flatMap((active) => {
+      if (active.name !== payload.field) {
+        return [active];
+      }
+      return active === chips[0] ? [filter] : [];
+    });
+  }
+
   emitFilters();
   isFilterMenuOpen.value = false;
 }
