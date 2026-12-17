@@ -34,6 +34,7 @@ It renders a hierarchical tree from provided nodes, with per-type icon support, 
 | `ticked`        | `string[]`                                     | No       | -       | Array of selected node keys for checkbox mode (v-model:ticked).                                                                                                                                                                                                                                                                                                      |
 | `lazy`          | `boolean`                                      | No       | `false` | Loads the children lazily: every node whose key is not in `loadedKeys` is rendered expandable, and expanding it emits `lazy-load` (see [Lazy loading](#lazy-loading)).                                                                                                                                                                                               |
 | `loadedKeys`    | `string[]`                                     | No       | -       | Keys of the nodes whose children are loaded, used when `lazy` is `true`. A loaded node without children is rendered as a leaf.                                                                                                                                                                                                                                       |
+| `filterKeys`    | `string[]`                                     | No       | -       | Keys of the nodes matching the filter, found by a server search. When given, the filter shows these nodes and their ancestors instead of applying `filterMethod` (see [Filtering](#filtering)).                                                                                                                                                                      |
 | `acl`           | `AclRule`                                      | No       | -       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                                                                                                                                                                                                         |
 | `entity`        | `unknown`                                      | No       | -       | Entity the `acl` rule is evaluated with, such as the entity of the page given by the hosting zone. Without entity, the rule is evaluated with an empty one                                                                                                                                                                                                           |
 
@@ -47,6 +48,7 @@ It renders a hierarchical tree from provided nodes, with per-type icon support, 
 | `update:ticked`   | `string[]`               | Emitted when checkbox selection changes. Used for `v-model:ticked`.                                                                 |
 | `click:{action}`  | `QTreeNode`              | Emitted when the user clicks on an action in the context menu. `{action}` is the action name (e.g. `click:delete`, `click:rename`). |
 | `lazy-load`       | `TreeLazyLoadRequest<T>` | Emitted, when `lazy` is `true`, when a node whose key is not in `loadedKeys` is expanded (see [Lazy loading](#lazy-loading)).       |
+| `filter`          | `string`                 | Emitted when the text of the search input changes, so that a parent can search on the server (see [Filtering](#filtering)).         |
 
 Example:
 
@@ -221,6 +223,14 @@ function customFilter(node: QTreeNode, filter: string): boolean {
   return node.label?.toLowerCase().includes(filter.toLowerCase()) ?? false;
 }
 ```
+
+Every change of the typed text is emitted through the `filter` event. A parent searching on the
+server gives the keys of the nodes it found through `filterKeys`: the tree then shows these nodes
+and their ancestors, whatever their labels, until `filterKeys` is removed. While a filter is typed,
+every node is expanded, the nodes added meanwhile included (the nodes folded meanwhile stay folded),
+and the previous expansion comes back once the filter is cleared. See
+[`GenericTreeCard`](../card/GenericTreeCard.md#server-side-search) for a parent searching on the
+server.
 
 ---
 

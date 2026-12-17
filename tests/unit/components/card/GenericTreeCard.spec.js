@@ -65,6 +65,7 @@ vi.mock('@linagora/lin-pulsar-core', () => ({
         return value
           .replace('{{ entity.id }}', context.entity?.id ?? '')
           .replace('{{ item.id }}', context.item?.id ?? '')
+          .replace('{{ search }}', context.search ?? '')
           .replace(
             "{{ parentIds | join('|') }}",
             context.parentIds?.join('|') ?? ''
@@ -720,6 +721,406 @@ describe('Test component: GenericTreeCard', () => {
       expect(request.done).not.toHaveBeenCalled();
       expect(wrapper.vm.loadedKeys).toEqual([]);
       expect(wrapper.vm.nodes).toEqual([]);
+    });
+  });
+
+  describe('Test server-side search', () => {
+    const roots = [
+      { id: 'r1', parentId: 'top', type: 'STRUCTURE', label: 'Root 1' },
+      { id: 'r2', parentId: null, type: 'STRUCTURE', label: 'Root 2' },
+    ];
+    // m is displayed under b, its parentIdKey parent, and is also reachable through r2 > c.
+    const match = {
+      id: 'm',
+      parentId: 'b',
+      type: 'HIERARCHY',
+      hierarchyPaths: [
+        ['top', 'r1', 'a', 'b'],
+        ['r2', 'c'],
+      ],
+    };
+    // Listed before their parents, as a response sorted by name may do. m is returned once, with its
+    // parentIdKey parent, although it is also a child of c.
+    const ancestorChildren = [
+      { id: 'm', parentId: 'b', type: 'HIERARCHY' },
+      { id: 'b', parentId: 'a', type: 'HIERARCHY' },
+      { id: 'a', parentId: 'r1', type: 'HIERARCHY' },
+      { id: 'c', parentId: 'r2', type: 'HIERARCHY' },
+    ];
+    const searchProps = {
+      url: '/api/roots',
+      lazy: true,
+      childrenUrl: "/api/children?parentId={{ parentIds | join('|') }}",
+      searchEnabled: true,
+      searchUrl: '/api/search?name={{ search }}',
+    };
+
+    /**
+     * Answers the roots, search and children requests.
+     * @param options - The responses.
+     * @param options.results - The search results, or an error to reject.
+     * @param options.children - The nodes returned by any children request.
+     */
+    function mockResponses({
+      results = [match],
+      children = ancestorChildren,
+    } = {}) {
+      mockHttpGet.mockImplementation((url) => {
+        if (url.startsWith('/api/search')) {
+          return results instanceof Error
+            ? Promise.reject(results)
+            : buildPage(results);
+        }
+        if (url.startsWith('/api/children')) {
+          return buildPage(children);
+        }
+        return buildPage(roots);
+      });
+    }
+
+    /**
+     * Lists the URLs requested since the tree was mounted.
+     * @returns The requested URLs, the roots request excluded.
+     */
+    function requestedUrls() {
+      return mockHttpGet.mock.calls
+        .map(([url]) => url)
+        .filter((url) => url !== '/api/roots');
+    }
+
+    /**
+     * Lists the keys of the children of a node.
+     * @param key - The node key.
+     * @returns The keys of its children.
+     */
+    function childKeys(key) {
+      return wrapper.vm.nodesByKey.get(key).nodes.map((node) => node.key);
+    }
+
+    beforeEach(async () => {
+      mockResponses();
+      wrapper = mountComponent(searchProps);
+      await flushPromises();
+      mockHttpGet.mockClear();
+    });
+
+    it('should search on the server after the debounce, from the minimum length', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      try {
+        wrapper.vm.onFilter('m');
+        vi.advanceTimersByTime(300);
+        expect(mockHttpGet).not.toHaveBeenCalled();
+
+        wrapper.vm.onFilter('mm');
+        vi.advanceTimersByTime(299);
+        expect(mockHttpGet).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1);
+        expect(requestedUrls()).toEqual(['/api/search?name=mm']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should search the typed text without its surrounding spaces', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      try {
+        wrapper.vm.onFilter(' m ');
+        vi.advanceTimersByTime(300);
+        expect(mockHttpGet).not.toHaveBeenCalled();
+
+        wrapper.vm.onFilter(' mm ');
+        vi.advanceTimersByTime(300);
+        expect(requestedUrls()).toEqual(['/api/search?name=mm']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should honour the configured minimum length', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      try {
+        wrapper = mountComponent({ ...searchProps, searchMinLength: 1 });
+        mockHttpGet.mockClear();
+
+        wrapper.vm.onFilter('m');
+        vi.advanceTimersByTime(300);
+
+        expect(requestedUrls()).toContain('/api/search?name=m');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should load the missing ancestors of all the results in a single children request', async () => {
+      await wrapper.vm.searchNodes('mm');
+
+      expect(requestedUrls()).toEqual([
+        '/api/search?name=mm',
+        '/api/children?parentId=r1|a|b|r2|c',
+      ]);
+    });
+
+    it('should place every node under its parentIdKey parent, whatever the order of the response', async () => {
+      await wrapper.vm.searchNodes('mm');
+
+      expect(childKeys('r1')).toEqual(['a']);
+      expect(childKeys('a')).toEqual(['b']);
+      expect(childKeys('b')).toEqual(['m']);
+      expect(childKeys('r2')).toEqual(['c']);
+      expect(childKeys('c')).toEqual([]);
+      expect(wrapper.vm.loadedKeys).toEqual(['r1', 'a', 'b', 'r2', 'c']);
+    });
+
+    it('should display only the results and rebuild the tree', async () => {
+      const previous = wrapper.vm.nodes;
+
+      await wrapper.vm.searchNodes('mm');
+
+      expect(wrapper.vm.filterKeys).toEqual(['m']);
+      expect(wrapper.vm.nodes).not.toBe(previous);
+    });
+
+    it('should not fetch the ancestors already loaded, nor duplicate a node', async () => {
+      mockResponses({ children: [{ id: 'a', parentId: 'r1' }] });
+      await wrapper.vm.onLazyLoad({
+        node: wrapper.vm.nodesByKey.get('r1'),
+        done: vi.fn(),
+        fail: vi.fn(),
+      });
+      mockResponses();
+      mockHttpGet.mockClear();
+
+      await wrapper.vm.searchNodes('mm');
+
+      expect(requestedUrls()).toEqual([
+        '/api/search?name=mm',
+        '/api/children?parentId=a|b|r2|c',
+      ]);
+      expect(childKeys('r1')).toEqual(['a']);
+      expect(wrapper.vm.loadedKeys).toEqual(['r1', 'a', 'b', 'r2', 'c']);
+    });
+
+    it('should not fetch the children request when every ancestor is loaded', async () => {
+      await wrapper.vm.searchNodes('mm');
+      mockHttpGet.mockClear();
+
+      await wrapper.vm.searchNodes('mm');
+
+      expect(requestedUrls()).toEqual(['/api/search?name=mm']);
+      expect(wrapper.vm.filterKeys).toEqual(['m']);
+    });
+
+    it('should never fetch the ancestors above the roots, and drop the results outside their subtrees', async () => {
+      mockResponses({
+        results: [
+          match,
+          { id: 'x', parentId: 'top', hierarchyPaths: [['top']] },
+          { id: 'y', parentId: null, hierarchyPaths: [] },
+        ],
+      });
+
+      await wrapper.vm.searchNodes('mm');
+
+      expect(requestedUrls()[1]).toBe('/api/children?parentId=r1|a|b|r2|c');
+      expect(wrapper.vm.filterKeys).toEqual(['m']);
+    });
+
+    it('should display a root found by the search', async () => {
+      mockResponses({ results: [{ id: 'r2', hierarchyPaths: [[]] }] });
+
+      await wrapper.vm.searchNodes('Root');
+
+      expect(requestedUrls()).toEqual(['/api/search?name=Root']);
+      expect(wrapper.vm.filterKeys).toEqual(['r2']);
+    });
+
+    it('should display no node when the search finds none', async () => {
+      mockResponses({ results: [] });
+
+      await wrapper.vm.searchNodes('none');
+
+      expect(wrapper.vm.filterKeys).toEqual([]);
+    });
+
+    it('should notify the user and leave the tree unchanged when the search fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockResponses({ results: new Error('boom') });
+      const previous = wrapper.vm.nodes;
+
+      await wrapper.vm.searchNodes('mm');
+
+      expect(mockNotify).toHaveBeenCalledWith({
+        type: 'negative',
+        message: 'searchError',
+      });
+      expect(wrapper.vm.nodes).toBe(previous);
+      expect(wrapper.vm.loadedKeys).toEqual([]);
+      expect(wrapper.vm.filterKeys).toBeUndefined();
+    });
+
+    it('should abort the previous search when a new one starts', () => {
+      mockHttpGet.mockImplementation(() => new Promise(() => undefined));
+
+      wrapper.vm.searchNodes('mm');
+      const { signal } = mockHttpGet.mock.calls[0][1];
+      wrapper.vm.searchNodes('mmm');
+
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('should ignore the results of an aborted search', async () => {
+      let resolveSearch;
+      mockHttpGet.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveSearch = resolve;
+          })
+      );
+      const pending = wrapper.vm.searchNodes('mm');
+
+      wrapper.vm.onFilter('');
+      resolveSearch({ data: { content: [match], last: true } });
+      await pending;
+
+      expect(wrapper.vm.filterKeys).toBeUndefined();
+      expect(wrapper.vm.loadedKeys).toEqual([]);
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
+    it('should abort the search and cancel the pending one on a reload', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      try {
+        mockHttpGet.mockImplementation(() => new Promise(() => undefined));
+        wrapper.vm.searchNodes('mm');
+        const { signal } = mockHttpGet.mock.calls[0][1];
+        wrapper.vm.onFilter('mmm');
+
+        wrapper.vm.loadData();
+        mockHttpGet.mockClear();
+        vi.advanceTimersByTime(300);
+
+        expect(signal.aborted).toBe(true);
+        expect(requestedUrls()).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should abort the search on unmount', () => {
+      mockHttpGet.mockImplementation(() => new Promise(() => undefined));
+      wrapper.vm.searchNodes('mm');
+      const { signal } = mockHttpGet.mock.calls[0][1];
+
+      wrapper.unmount();
+
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('should ignore the ancestors received after the search is cancelled', async () => {
+      let resolveChildren;
+      mockHttpGet.mockImplementation((url) =>
+        url.startsWith('/api/children')
+          ? new Promise((resolve) => {
+              resolveChildren = resolve;
+            })
+          : buildPage([match])
+      );
+      const pending = wrapper.vm.searchNodes('mm');
+      await flushPromises();
+
+      wrapper.vm.onFilter('');
+      resolveChildren({ data: { content: ancestorChildren, last: true } });
+      await pending;
+
+      expect(wrapper.vm.filterKeys).toBeUndefined();
+      expect(wrapper.vm.loadedKeys).toEqual([]);
+      expect(childKeys('r1')).toEqual([]);
+    });
+
+    it('should notify the user and leave the tree unchanged when the ancestors load fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockHttpGet.mockImplementation((url) =>
+        url.startsWith('/api/children')
+          ? Promise.reject(new Error('boom'))
+          : buildPage([match])
+      );
+      const previous = wrapper.vm.nodes;
+
+      await wrapper.vm.searchNodes('mm');
+
+      expect(mockNotify).toHaveBeenCalledWith({
+        type: 'negative',
+        message: 'searchError',
+      });
+      expect(wrapper.vm.nodes).toBe(previous);
+      expect(wrapper.vm.loadedKeys).toEqual([]);
+      expect(wrapper.vm.filterKeys).toBeUndefined();
+    });
+
+    it('should read the hierarchy paths from the configured property', async () => {
+      wrapper = mountComponent({ ...searchProps, hierarchyPathsKey: 'paths' });
+      await flushPromises();
+      mockResponses({
+        results: [{ id: 'm', parentId: 'b', paths: [['r1', 'a', 'b']] }],
+      });
+      mockHttpGet.mockClear();
+
+      await wrapper.vm.searchNodes('mm');
+
+      expect(requestedUrls()[1]).toBe('/api/children?parentId=r1|a|b');
+      expect(wrapper.vm.filterKeys).toEqual(['m']);
+    });
+
+    it('should not search on the server when the search is cleared, whatever the minimum length', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      try {
+        wrapper = mountComponent({ ...searchProps, searchMinLength: 0 });
+        mockHttpGet.mockClear();
+
+        wrapper.vm.onFilter('');
+        vi.advanceTimersByTime(300);
+
+        expect(mockHttpGet).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should remove the server filter and keep the loaded nodes when the search is cleared', async () => {
+      await wrapper.vm.searchNodes('mm');
+
+      wrapper.vm.onFilter('');
+
+      expect(wrapper.vm.filterKeys).toBeUndefined();
+      expect(childKeys('b')).toEqual(['m']);
+    });
+
+    it('should keep the client-side search outside lazy mode or without searchUrl', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      try {
+        for (const props of [
+          { ...searchProps, lazy: false },
+          { ...searchProps, searchUrl: undefined },
+        ]) {
+          wrapper = mountComponent(props);
+          mockHttpGet.mockClear();
+
+          wrapper.vm.onFilter('mm');
+          vi.advanceTimersByTime(300);
+
+          expect(mockHttpGet).not.toHaveBeenCalled();
+          expect(wrapper.vm.filterKeys).toBeUndefined();
+        }
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });
