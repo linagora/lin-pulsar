@@ -89,10 +89,12 @@
         :search-enabled="searchEnabled"
         :lazy="lazy"
         :loaded-keys="loadedKeys"
+        :filter-keys="filterKeys"
         :ui-namespace="localUiNamespace"
         :i18n-scope="localI18nScope"
         @update:selected="onNodeSelected"
         @lazy-load="onLazyLoad"
+        @filter="onFilter"
       >
         <template #node-actions="{ node }">
           <LinPulsarZoneRenderer
@@ -144,6 +146,8 @@ const props = withDefaults(defineProps<GenericTreeCardProps>(), {
   searchEnabled: false,
   enableActions: true,
   lazy: false,
+  hierarchyPathsKey: 'hierarchyPaths',
+  searchMinLength: 2,
 });
 
 /**
@@ -200,8 +204,16 @@ const loadStates = new Map<string, 'loading' | 'loaded'>();
  */
 const loadedKeys = ref<string[]>([]);
 
+/**
+ * The keys of the nodes found by the server search, displayed by the tree instead of its own
+ * filter; undefined while no server search result applies.
+ */
+const filterKeys = ref<string[]>();
+
 let eventSubscription: Subscription;
 let abortController: AbortController | undefined;
+let searchController: AbortController | undefined;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 const nunjucksContext = computed(() => ({
   entity: props.entity ?? {},
@@ -233,6 +245,7 @@ const treeKeys = computed(() => ({
  * latest one is applied. On failure, clears the nodes and notifies the user.
  */
 async function loadData(): Promise<void> {
+  cancelSearch();
   abortController?.abort();
   const controller = new AbortController();
   abortController = controller;
@@ -282,6 +295,183 @@ async function loadData(): Promise<void> {
 }
 
 /**
+ * Fetches the children of the given parents through the rendered children endpoint.
+ * @param parentIds - The identifiers of the parents.
+ * @param signal - The signal aborting the request.
+ * @returns The flat children nodes.
+ */
+async function fetchChildren(
+  parentIds: unknown[],
+  signal: AbortSignal | undefined
+): Promise<Record<string, unknown>[]> {
+  if (!props.childrenUrl) {
+    throw new Error('childrenUrl is required in lazy mode');
+  }
+
+  return fetchAllPages(
+    renderString(props.childrenUrl, { ...nunjucksContext.value, parentIds }),
+    props.nodesQuerySize,
+    signal
+  );
+}
+
+/**
+ * Adds fetched nodes under their parent, whatever their order in the response: a node listed
+ * before its parent is added once its parent is. A node already in the tree, or whose parent is
+ * not in the tree, is ignored.
+ * @param flatNodes - The fetched flat nodes.
+ */
+function addChildren(flatNodes: Record<string, unknown>[]): void {
+  let pending = flatNodes;
+  let pendingCount: number;
+
+  do {
+    pendingCount = pending.length;
+    pending = pending.filter((flatNode) => {
+      const node = toTreeNode(flatNode, treeKeys.value);
+      const parentId = flatNode[props.parentIdKey];
+      const parent =
+        parentId == null ? undefined : nodesByKey.get(String(parentId));
+
+      if (nodesByKey.has(node.key)) {
+        return false;
+      }
+
+      if (!parent) {
+        return true;
+      }
+
+      nodesByKey.set(node.key, node);
+      parent.nodes.push(node);
+      return false;
+    });
+  } while (pending.length > 0 && pending.length < pendingCount);
+}
+
+/**
+ * Marks the children of the given nodes as loaded, and rebuilds the tree so that it renders them.
+ * @param keys - The keys of the nodes whose children are loaded.
+ */
+function markLoaded(keys: string[]): void {
+  keys.forEach((key) => loadStates.set(key, 'loaded'));
+  loadedKeys.value = [...new Set([...loadedKeys.value, ...keys])];
+  nodes.value = [...nodes.value];
+}
+
+/**
+ * Cancels the pending and the in-flight server searches, and removes their results from the tree.
+ */
+function cancelSearch(): void {
+  clearTimeout(searchTimer);
+  searchController?.abort();
+  filterKeys.value = undefined;
+}
+
+/**
+ * Starts a server search on the typed filter, without its surrounding spaces, after a debounce and
+ * from `searchMinLength` characters, in lazy mode with a `searchUrl`, once the tree has nodes. Any
+ * previous search is cancelled, but its results stay displayed until the new ones arrive; below
+ * `searchMinLength` characters, they are removed and the tree applies its own filter.
+ * @param search - The typed filter.
+ */
+function onFilter(search: string): void {
+  if (!props.lazy || !props.searchUrl) {
+    return;
+  }
+
+  const text = search.trim();
+
+  if (
+    !text ||
+    text.length < props.searchMinLength ||
+    nodes.value.length === 0
+  ) {
+    cancelSearch();
+    return;
+  }
+
+  clearTimeout(searchTimer);
+  searchController?.abort();
+  searchTimer = setTimeout(() => searchNodes(text), 300);
+}
+
+/**
+ * Searches the nodes on the server, loads the children of their missing ancestors in a single
+ * request, then displays only the results. The ancestors come from every hierarchy path of the
+ * results, cut at the first root they contain; a result outside the roots' subtrees is dropped.
+ * On failure, the tree is left unchanged and the user is notified.
+ * @param search - The searched text.
+ */
+async function searchNodes(search: string): Promise<void> {
+  searchController?.abort();
+  const controller = new AbortController();
+  searchController = controller;
+
+  try {
+    const results = await fetchAllPages(
+      renderString(props.searchUrl ?? '', {
+        ...nunjucksContext.value,
+        search,
+      }),
+      props.nodesQuerySize,
+      controller.signal
+    );
+
+    if (controller.signal.aborted) {
+      return;
+    }
+
+    const rootKeys = new Set(nodes.value.map((node) => node.key));
+    const ancestors = new Set<string>();
+    const matches: string[] = [];
+
+    for (const result of results) {
+      const key = String(result[props.idKey]);
+      const paths = result[props.hierarchyPathsKey];
+      let reachable = rootKeys.has(key);
+
+      for (const path of Array.isArray(paths) ? paths : []) {
+        const ids = (path as unknown[]).map(String);
+        const start = ids.findIndex((id) => rootKeys.has(id));
+
+        if (start >= 0) {
+          ids.slice(start).forEach((id) => ancestors.add(id));
+          reachable = true;
+        }
+      }
+
+      if (reachable) {
+        matches.push(key);
+      }
+    }
+
+    const missing = [...ancestors].filter(
+      (id) => loadStates.get(id) !== 'loaded'
+    );
+
+    if (missing.length > 0) {
+      const flatNodes = await fetchChildren(missing, controller.signal);
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      addChildren(flatNodes);
+      markLoaded(missing);
+    }
+
+    filterKeys.value = matches;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      return;
+    }
+
+    console.error('[GenericTreeCard] The search failed', error);
+    Notify({ type: 'negative', message: t('searchError') });
+  }
+}
+
+/**
  * Loads the children of an expanded node through the rendered children endpoint, once, and adds
  * them under it. A returned node already in the tree, or whose parent is not in the tree, is
  * ignored. On failure, the node goes back to not loaded, so that its next expansion requests its
@@ -304,43 +494,23 @@ async function onLazyLoad(
   loadStates.set(key, 'loading');
 
   try {
-    if (!props.childrenUrl) {
-      throw new Error('childrenUrl is required in lazy mode');
-    }
-
-    const flatNodes = await fetchAllPages(
-      renderString(props.childrenUrl, {
-        ...nunjucksContext.value,
-        parentIds: [value[props.idKey]],
-      }),
-      props.nodesQuerySize,
-      signal
-    );
+    const flatNodes = await fetchChildren([value[props.idKey]], signal);
 
     if (signal?.aborted) {
       return;
     }
 
-    // A node listed before its parent in the same response is ignored: harmless with one parent per
-    // request, but the response must be sorted or looped over until stable once several parents are.
-    for (const flatNode of flatNodes) {
-      const node = toTreeNode(flatNode, treeKeys.value);
-      const parentId = flatNode[props.parentIdKey];
-      const parent =
-        parentId == null ? undefined : nodesByKey.get(String(parentId));
-
-      if (parent && !nodesByKey.has(node.key)) {
-        nodesByKey.set(node.key, node);
-        parent.nodes.push(node);
-      }
-    }
-
-    nodes.value = [...nodes.value];
-    loadStates.set(key, 'loaded');
-    loadedKeys.value = [...loadedKeys.value, key];
+    addChildren(flatNodes);
+    markLoaded([key]);
     request.done();
   } catch (error) {
     if (signal?.aborted) {
+      return;
+    }
+
+    // A search loaded the same children meanwhile.
+    if (loadStates.get(key) === 'loaded') {
+      request.done();
       return;
     }
 
@@ -395,6 +565,7 @@ onMounted(() => {
 onUnmounted(() => {
   eventSubscription?.unsubscribe();
   abortController?.abort();
+  cancelSearch();
 });
 </script>
 
