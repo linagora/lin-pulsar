@@ -74,6 +74,30 @@ export interface GenericTreeCardProps extends CommonComponentProps {
   childrenUrl?: string;
 
   /**
+   * Endpoint used in lazy mode to search the nodes on the server (GET), defined as a Nunjucks
+   * template rendered with a context containing `entity` and `search` (the typed text), for example
+   * `/units?name=lk_*{{ search | urlencode }}*`. The endpoint must return a paginated response:
+   * every page is fetched until the last one. The children of the missing ancestors of the results
+   * are then loaded in a single `childrenUrl` request, and the tree displays only the results and
+   * their ancestors. Without it, or outside lazy mode, the search filters the loaded nodes.
+   */
+  searchUrl?: string;
+
+  /**
+   * Name of the node property holding its hierarchy paths, used by the server search: a list of
+   * paths, one per route to the top of the hierarchy, each listing the ancestor identifiers from
+   * the top down to the parent, without the node itself.
+   * @default 'hierarchyPaths'
+   */
+  hierarchyPathsKey?: string;
+
+  /**
+   * Number of characters from which the typed text is searched on the server.
+   * @default 2
+   */
+  searchMinLength?: number;
+
+  /**
    * Name of the node property holding its unique identifier.
    * @default 'id'
    */
