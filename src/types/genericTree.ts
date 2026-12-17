@@ -76,6 +76,29 @@ export interface TreeProps<T> extends CommonComponentProps, DisplayAclProps {
    * Controlled via v-model:ticked pattern.
    */
   ticked?: string[];
+  /**
+   * Enables the lazy loading of the children: every node whose key is not in `loadedKeys` is
+   * rendered expandable, and expanding it emits `lazy-load` instead of unfolding it.
+   */
+  lazy?: boolean;
+  /**
+   * The keys of the nodes whose children are loaded (only used when `lazy` is true). A loaded
+   * node without children is rendered as a leaf.
+   */
+  loadedKeys?: string[];
+}
+
+/**
+ * The children request emitted by a lazy tree when a node whose children are not loaded is
+ * expanded.
+ */
+export interface TreeLazyLoadRequest<T> {
+  /** The expanded node. */
+  node: TreeNode<T>;
+  /** Marks the node as loaded, once its children are added to the `nodes` prop, and unfolds it. */
+  done: () => void;
+  /** Marks the node as not loaded, so that its next expansion requests its children again. */
+  fail: () => void;
 }
 
 /**
@@ -115,4 +138,5 @@ export type TreeOutputs<T> = {
   (e: 'update:selected', key: string): void;
   (e: `click:${string}`, node: TreeNode<T>): void;
   (e: 'update:ticked', keys: string[]): void;
+  (e: 'lazy-load', request: TreeLazyLoadRequest<T>): void;
 };
