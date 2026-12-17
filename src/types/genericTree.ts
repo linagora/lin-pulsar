@@ -67,6 +67,11 @@ export interface TreeProps<T> extends CommonComponentProps, DisplayAclProps {
    */
   filterMethod?: (node: TreeNode<T>, filter: string) => boolean;
   /**
+   * The keys of the nodes matching the filter, found by a server search. When given, the filter
+   * shows these nodes and their ancestors instead of applying `filterMethod`.
+   */
+  filterKeys?: string[];
+  /**
    * Enables checkbox selection mode for the tree.
    * When true, each node of a selectable type displays a checkbox, and clicking the node, or
    * pressing Enter on it, ticks or unticks it.
@@ -140,5 +145,6 @@ export type TreeOutputs<T> = {
   (e: 'update:selected', key: string): void;
   (e: `click:${string}`, node: TreeNode<T>): void;
   (e: 'update:ticked', keys: string[]): void;
+  (e: 'filter', filter: string): void;
   (e: 'lazy-load', request: TreeLazyLoadRequest<T>): void;
 };

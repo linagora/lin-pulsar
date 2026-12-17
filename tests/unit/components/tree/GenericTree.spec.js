@@ -730,6 +730,88 @@ describe('Test component: GenericTree', () => {
     });
   });
 
+  describe('Test server-side filter', () => {
+    it('should emit the typed filter', async () => {
+      wrapper.vm.filter = 'file';
+      await nextTick();
+
+      expect(wrapper.emitted('filter')).toEqual([['file']]);
+    });
+
+    it('should emit an empty filter when the clearable input is cleared', async () => {
+      wrapper.vm.filter = 'file';
+      await nextTick();
+      wrapper.vm.filter = null;
+      await nextTick();
+
+      expect(wrapper.emitted('filter')).toEqual([['file'], ['']]);
+    });
+
+    it('should use the filter method while no filter keys are given', () => {
+      const node = fileNode('file-1');
+
+      wrapper.vm.activeFilterMethod(node, 'file');
+
+      expect(defaultProps.filterMethod).toHaveBeenCalledWith(node, 'file');
+    });
+
+    it('should match the nodes by key, whatever their label, once filter keys are given', () => {
+      wrapper = mountComponent({ filterKeys: ['file-1'] });
+
+      expect(wrapper.vm.activeFilterMethod(fileNode('file-1'), 'x')).toBe(true);
+      expect(
+        wrapper.vm.activeFilterMethod(folderNode('folder-1'), 'Folder')
+      ).toBe(false);
+      expect(defaultProps.filterMethod).not.toHaveBeenCalled();
+    });
+
+    it('should expand the nodes added while a filter is active', async () => {
+      wrapper.vm.filter = 'file';
+      await nextTick();
+
+      await wrapper.setProps({
+        nodes: [
+          folderNode('folder-1', [
+            fileNode('file-1'),
+            folderNode('folder-2', [fileNode('file-2')]),
+          ]),
+        ],
+      });
+
+      expect([...wrapper.vm.expandedNodes].sort()).toEqual([
+        'file-1',
+        'file-2',
+        'folder-1',
+        'folder-2',
+      ]);
+    });
+
+    it('should keep the nodes folded during a filter folded when nodes are added', async () => {
+      wrapper.vm.filter = 'file';
+      await nextTick();
+      wrapper.vm.onExpandedUpdate(['file-1']);
+
+      await wrapper.setProps({
+        nodes: [
+          folderNode('folder-1', [fileNode('file-1'), fileNode('file-2')]),
+        ],
+      });
+
+      expect([...wrapper.vm.expandedNodes].sort()).toEqual([
+        'file-1',
+        'file-2',
+      ]);
+    });
+
+    it('should not expand the nodes added while no filter is active', async () => {
+      await wrapper.setProps({
+        nodes: [folderNode('folder-1', [folderNode('folder-2')])],
+      });
+
+      expect(wrapper.vm.expandedNodes).toEqual([]);
+    });
+  });
+
   describe('Test computed: containerClass', () => {
     it('should mark the container as selectable when the icon is enabled', () => {
       wrapper = mountComponent({ selectedIcon: true });

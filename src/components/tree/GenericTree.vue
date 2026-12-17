@@ -50,7 +50,7 @@
       :nodes="quasarNodes"
       node-key="key"
       :filter="filter"
-      :filter-method="filterMethod ?? defaultFilterMethod"
+      :filter-method="activeFilterMethod"
       :expanded="expandedNodes"
       v-bind="uiProps.tree"
       no-selection-unset
@@ -253,6 +253,18 @@ function defaultFilterMethod(node: TreeNode<unknown>, filter: string): boolean {
     .includes(filter.toLowerCase());
 }
 
+/**
+ * The filter method q-tree applies: the server matches, by key, once the parent gives them, so the
+ * labels never hide one of them; otherwise the configured or default method.
+ */
+const activeFilterMethod = computed(() => {
+  const keys = props.filterKeys && new Set(props.filterKeys);
+
+  return keys
+    ? (node: TreeNode<unknown>) => keys.has(node.key)
+    : (props.filterMethod ?? defaultFilterMethod);
+});
+
 /** The node types declared non-selectable in the node-type definitions. */
 const nonSelectableTypes = computed(
   () =>
@@ -385,13 +397,27 @@ let preFilterExpansion: string[] | null = null;
 // A filtered tree only shows the matching branches, but q-tree keeps the expansion state: the
 // whole tree expands while a filter is typed so every match is visible, and the previous
 // expansion comes back once the filter is cleared.
-watch(filter, (value: string, previous: string) => {
+watch(filter, (value: string | null, previous: string | null) => {
+  // The clearable input sets the filter to null.
+  emit('filter', value ?? '');
+
   if (value) {
     preFilterExpansion ??= [...expandedNodes.value];
     expandedNodes.value = Object.keys(treeNodeRecord.value);
   } else if (previous) {
     expandedNodes.value = preFilterExpansion ?? [];
     preFilterExpansion = null;
+  }
+});
+
+// The nodes added while a filter is active, such as the branches loaded by a server search, are
+// expanded too; the nodes the user folded meanwhile stay folded.
+watch(treeNodeRecord, (record, previous) => {
+  if (preFilterExpansion !== null) {
+    expandedNodes.value = [
+      ...expandedNodes.value,
+      ...Object.keys(record).filter((key) => !(key in previous)),
+    ];
   }
 });
 
