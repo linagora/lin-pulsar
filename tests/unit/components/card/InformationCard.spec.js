@@ -276,6 +276,50 @@ describe('Test component: InformationCard', () => {
     });
   });
 
+  describe('Test computed: listItems', () => {
+    it('should give the items of a list value as strings', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: ['openid', 2] },
+      });
+
+      expect(wrapper.vm.listItems).toEqual(['openid', '2']);
+    });
+
+    it('should leave out the empty items', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: ['openid', null, ''] },
+      });
+
+      expect(wrapper.vm.listItems).toEqual(['openid']);
+    });
+
+    it('should be undefined and display a dash for an empty list', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: [null] },
+      });
+
+      expect(wrapper.vm.listItems).toBeUndefined();
+      expect(wrapper.vm.displayValue).toBe('-');
+    });
+
+    it('should be undefined for a value that is not a list, displayed as text', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: 'openid' },
+      });
+
+      expect(wrapper.vm.listItems).toBeUndefined();
+      expect(wrapper.vm.displayValue).toBe('openid');
+    });
+
+    it('should be undefined when the type is not list', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, value: ['openid'] },
+      });
+
+      expect(wrapper.vm.listItems).toBeUndefined();
+    });
+  });
+
   describe('Test ACL', () => {
     it('should be displayed without ACL rule', () => {
       wrapper = shallowMount(InformationCard, { props: defaultProps });

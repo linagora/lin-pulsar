@@ -72,6 +72,18 @@
           class="information-card--jinja"
           data-cy="value"
           >{{ jinjaText }}</pre>
+        <div
+          v-else-if="listItems"
+          class="information-card--list"
+          data-cy="value"
+        >
+          <q-chip
+            v-for="(item, index) in listItems"
+            :key="index"
+            v-bind="uiProps.chip"
+            :label="item"
+          />
+        </div>
         <span
           v-else
           class="text-bold information-card--content"
@@ -98,6 +110,7 @@
 import type {
   LinPulsarQCardProps,
   LinPulsarQCardSectionProps,
+  LinPulsarQChipProps,
   LinPulsarQIconProps,
 } from '@linagora/lin-pulsar-core';
 import { useUiDesign } from '@linagora/lin-pulsar-core';
@@ -132,13 +145,27 @@ function isEmpty(value: unknown): boolean {
 }
 
 /**
- * Whether the value is rendered as a dash: an empty value, or a blank one with `type: 'link'`, which would otherwise
- * render a link without visible text.
+ * Items rendered as chips when `type` is `list` and the value is a list holding non-empty items, or `undefined`
+ * otherwise (other type, value that is not a list, list without items).
+ */
+const listItems = computed<string[] | undefined>(() => {
+  if (props.type !== 'list' || !Array.isArray(props.value)) {
+    return undefined;
+  }
+
+  const items = props.value.filter((item) => !isEmpty(item)).map(String);
+  return items.length ? items : undefined;
+});
+
+/**
+ * Whether the value is rendered as a dash: an empty value, a blank one with `type: 'link'`, which would otherwise
+ * render a link without visible text, or a list without items with `type: 'list'`.
  */
 const isValueEmpty = computed(
   () =>
     isEmpty(props.value) ||
-    (props.type === 'link' && String(props.value).trim() === '')
+    (props.type === 'link' && String(props.value).trim() === '') ||
+    (props.type === 'list' && Array.isArray(props.value) && !listItems.value)
 );
 
 /**
@@ -223,6 +250,7 @@ const localUiNamespace = `${props.uiNamespace}.information-card`;
 const uiProps = {
   card: ui<LinPulsarQCardProps>(localUiNamespace, 'q-card'),
   icon: ui<LinPulsarQIconProps>(localUiNamespace, 'q-icon'),
+  chip: ui<LinPulsarQChipProps>(localUiNamespace, 'q-chip'),
   titleSection: ui<LinPulsarQCardSectionProps>(
     `${localUiNamespace}.title-section`,
     'q-card-section'

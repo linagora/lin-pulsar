@@ -32,6 +32,10 @@ import InformationCard from '../../../../src/components/card/InformationCard.vue
 const mockFormatValue = vi.fn((value) => value);
 
 const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+const translations = { 'options.scopes.email': 'Email address' };
+const mockTranslateOrDefault = vi.fn(
+  (defaultValue, key) => translations[key] ?? defaultValue
+);
 
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue } = await vi.importActual('@linagora/lin-pulsar-core');
@@ -39,7 +43,11 @@ vi.mock('@linagora/lin-pulsar-core', async () => {
     useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
     useUiDesign: () => ({ ui: vi.fn() }),
-    useScopedI18n: () => ({ t: vi.fn(), te: vi.fn(() => true) }),
+    useScopedI18n: () => ({
+      t: vi.fn(),
+      te: vi.fn(() => true),
+      translateOrDefault: mockTranslateOrDefault,
+    }),
     useValueFormatter: () => ({ formatValue: mockFormatValue }),
   };
 });
@@ -242,6 +250,45 @@ describe('Test component: EntityDetailsCard', () => {
 
       const cards = testWrapper.findAllComponents(InformationCard);
       expect(cards.map((card) => card.props('type'))).toEqual(['text', 'json']);
+    });
+
+    it('should keep the values of a list field as a list of translated items', async () => {
+      const testWrapper = shallowMount(EntityDetailsCard, {
+        props: {
+          uiNamespace: 'namespace',
+          i18nScope: 'scope',
+          entity: { scopes: ['openid', 'email'], roles: ['admin'] },
+          fieldOrder: ['scopes', 'roles'],
+          formatters: [{ field: 'scopes', type: 'list' }],
+        },
+      });
+
+      await testWrapper.vm.$nextTick();
+
+      expect(testWrapper.vm.values).toEqual({
+        scopes: ['openid', 'Email address'],
+        roles: 'admin',
+      });
+      expect(mockTranslateOrDefault).toHaveBeenCalledWith(
+        'email',
+        'options.scopes.email'
+      );
+    });
+
+    it('should display the value of a list field that is not a list as text', async () => {
+      const testWrapper = shallowMount(EntityDetailsCard, {
+        props: {
+          uiNamespace: 'namespace',
+          i18nScope: 'scope',
+          entity: { scopes: null },
+          fieldOrder: ['scopes'],
+          formatters: [{ field: 'scopes', type: 'list' }],
+        },
+      });
+
+      await testWrapper.vm.$nextTick();
+
+      expect(testWrapper.vm.values).toEqual({ scopes: '' });
     });
 
     it('should forward the link destination, its route dependencies and the entity', async () => {

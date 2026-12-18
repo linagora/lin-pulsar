@@ -93,7 +93,9 @@ const isAllowedByAcl = useDisplayAcl(
 
 const { formatValue } = useValueFormatter();
 const { ui } = useUiDesign();
-const { t, te } = useScopedI18n(`${props.i18nScope}.EntityDetailsCard`);
+const { t, te, translateOrDefault } = useScopedI18n(
+  `${props.i18nScope}.EntityDetailsCard`
+);
 
 const fieldNames = computed<string[]>(() => {
   const entityFieldNames = Object.keys(props.entity);
@@ -120,8 +122,17 @@ const values = computed<Record<string, unknown>>(() => {
     const value = format?.formatter
       ? formatValue(rawValue, format.formatter, format.formatOptions)
       : rawValue;
-    // JSON values are kept raw so that the InformationCard can pretty-print them.
-    acc[name] = format?.type === 'json' ? value : `${value ?? ''}`;
+    if (format?.type === 'list' && Array.isArray(value)) {
+      // List items are kept as a list so that the InformationCard renders them as chips.
+      acc[name] = value
+        .filter((item) => item != null)
+        .map((item) =>
+          translateOrDefault(String(item), `options.${name}.${item}`)
+        );
+    } else {
+      // JSON values are kept raw so that the InformationCard can pretty-print them.
+      acc[name] = format?.type === 'json' ? value : `${value ?? ''}`;
+    }
     return acc;
   }, {});
 });
