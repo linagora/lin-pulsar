@@ -99,21 +99,22 @@ The title and subtitle use the `te` + `t` pattern: rendered only when `te(key)` 
 
 ## **Plugin Zones**
 
-Zones are injection points rendered by `LinPulsarZoneRenderer`, into which any module can register a federated plugin or a local component. The nine zone names are prefixed with the **UI namespace**, `${uiNamespace}.entity-profile-panel` falling back to `instanceId` — not with `instanceId` alone.
+Zones are injection points rendered by `LinPulsarZoneRenderer`, into which any module can register a federated plugin or a local component. The ten zone names are prefixed with the **UI namespace**, `${uiNamespace}.entity-profile-panel` falling back to `instanceId` — not with `instanceId` alone.
 
 Every zone receives `entity`, `instanceId`, `uiNamespace` and `i18nScope` as props. The four zones hosted by a `ButtonsCard` receive the namespace and the scope of that card, so an injected component is configured as a sibling of the card's own buttons:
 
-| Zone name                                                | Rendered in        | Position                        | `uiNamespace` / `i18nScope` forwarded                                                                                    |
-| -------------------------------------------------------- | ------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `${uiNamespace}.entity-profile-panel.navigation.prepend` | Navigation section | Before the back button          | `${uiNamespace}.entity-profile-panel.navigation.buttons-card` / `${i18nScope}.EntityProfilePanel.navigation.ButtonsCard` |
-| `${uiNamespace}.entity-profile-panel.navigation.append`  | Navigation section | After the back button           | `${uiNamespace}.entity-profile-panel.navigation.buttons-card` / `${i18nScope}.EntityProfilePanel.navigation.ButtonsCard` |
-| `${uiNamespace}.entity-profile-panel.header.before`      | Panel body         | Before the avatar section       | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
-| `${uiNamespace}.entity-profile-panel.header.after`       | Panel body         | After the titles section        | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
-| `${uiNamespace}.entity-profile-panel.actions.prepend`    | Actions section    | Before other action buttons     | `${uiNamespace}.entity-profile-panel.actions.buttons-card` / `${i18nScope}.EntityProfilePanel.actions.ButtonsCard`       |
-| `${uiNamespace}.entity-profile-panel.actions.append`     | Actions section    | After other action buttons      | `${uiNamespace}.entity-profile-panel.actions.buttons-card` / `${i18nScope}.EntityProfilePanel.actions.ButtonsCard`       |
-| `${uiNamespace}.entity-profile-panel.details.before`     | Details section    | Before `EntityDetailsCard`      | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
-| `${uiNamespace}.entity-profile-panel.details.after`      | Details section    | After `EntityDetailsCard`       | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
-| `${uiNamespace}.entity-profile-panel.footer`             | Panel body         | At the very bottom of the panel | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
+| Zone name                                                                | Rendered in         | Position                        | `uiNamespace` / `i18nScope` forwarded                                                                                    |
+| ------------------------------------------------------------------------ | ------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `${uiNamespace}.entity-profile-panel.navigation.prepend`                 | Navigation section  | Before the back button          | `${uiNamespace}.entity-profile-panel.navigation.buttons-card` / `${i18nScope}.EntityProfilePanel.navigation.ButtonsCard` |
+| `${uiNamespace}.entity-profile-panel.navigation.append`                  | Navigation section  | After the back button           | `${uiNamespace}.entity-profile-panel.navigation.buttons-card` / `${i18nScope}.EntityProfilePanel.navigation.ButtonsCard` |
+| `${uiNamespace}.entity-profile-panel.header.before`                      | Panel body          | Before the avatar section       | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
+| `${uiNamespace}.entity-profile-panel.header.after`                       | Panel body          | After the titles section        | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
+| `${uiNamespace}.entity-profile-panel.actions.prepend`                    | Actions section     | Before other action buttons     | `${uiNamespace}.entity-profile-panel.actions.buttons-card` / `${i18nScope}.EntityProfilePanel.actions.ButtonsCard`       |
+| `${uiNamespace}.entity-profile-panel.actions.append`                     | Actions section     | After other action buttons      | `${uiNamespace}.entity-profile-panel.actions.buttons-card` / `${i18nScope}.EntityProfilePanel.actions.ButtonsCard`       |
+| `${uiNamespace}.entity-profile-panel.details.before`                     | Details section     | Before `EntityDetailsCard`      | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
+| `${uiNamespace}.entity-profile-panel.details.after`                      | Details section     | After `EntityDetailsCard`       | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
+| `${uiNamespace}.entity-profile-panel.entity-details-card.header-actions` | `EntityDetailsCard` | Right of its title              | `${uiNamespace}.entity-profile-panel.entity-details-card` / `${i18nScope}.EntityProfilePanel.EntityDetailsCard`          |
+| `${uiNamespace}.entity-profile-panel.footer`                             | Panel body          | At the very bottom of the panel | `${uiNamespace}.entity-profile-panel` / `${i18nScope}.EntityProfilePanel`                                                |
 
 ---
 
@@ -246,25 +247,26 @@ Two elements are deliberately left out. The avatar image is not covered — `ava
 
 All keys are resolved under `${i18nScope}.EntityProfilePanel`:
 
-| Key                                                                  | Description                                                                                        | Parameters        |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------- |
-| `title`                                                              | Panel title                                                                                        | entity attributes |
-| `subtitle`                                                           | Panel subtitle                                                                                     | entity attributes |
-| `avatarAlt`                                                          | Avatar image alt text (`q-img` `alt`)                                                              | -                 |
-| `navigation.ButtonsCard.title`                                       | Navigation bar title                                                                               | -                 |
-| `navigation.ButtonsCard.backButton`                                  | Back button label                                                                                  | -                 |
-| `actions.ButtonsCard.title`                                          | Actions bar title                                                                                  | -                 |
-| `EntityDetailsCard.title`                                            | Details card title                                                                                 | -                 |
-| `EntityDetailsCard.attributes.[FIELD]`                               | Label of an attribute                                                                              | `[FIELD]` dynamic |
-| `actions.ButtonsCard.editButton.FormDialogButton.title`              | Edit button label                                                                                  | -                 |
-| `actions.ButtonsCard.editButton.FormDialogButton.submitSuccess`      | Update success notification                                                                        | -                 |
-| `actions.ButtonsCard.editButton.FormDialogButton.submitError`        | Update error notification                                                                          | -                 |
-| `actions.ButtonsCard.editButton.FormDialogButton.FormDialog.title`   | Edition dialog title                                                                               | entity properties |
-| `actions.ButtonsCard.editButton.FormDialogButton.FormDialog.content` | Edition dialog text                                                                                | entity properties |
-| `actions.ButtonsCard.editButton.FormDialogButton.FormDialog`         | Scope of the dialog's fields and buttons                                                           | -                 |
-| `avatar.MenuButton.title`                                            | Avatar menu button label, empty for an icon button                                                 | -                 |
-| `avatar.MenuButton.editImageButton.FormDialogButton.*`               | Edit image action, notifications and upload dialog (`FormDialog.fields.file.*` for the file field) | entity properties |
-| `avatar.MenuButton.deleteImageButton.ConfirmDialogButton.*`          | Delete image action, notifications and confirmation dialog                                         | entity properties |
+| Key                                                                  | Description                                                                                        | Parameters                  |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| `title`                                                              | Panel title                                                                                        | entity attributes           |
+| `subtitle`                                                           | Panel subtitle                                                                                     | entity attributes           |
+| `avatarAlt`                                                          | Avatar image alt text (`q-img` `alt`)                                                              | -                           |
+| `navigation.ButtonsCard.title`                                       | Navigation bar title                                                                               | -                           |
+| `navigation.ButtonsCard.backButton`                                  | Back button label                                                                                  | -                           |
+| `actions.ButtonsCard.title`                                          | Actions bar title                                                                                  | -                           |
+| `EntityDetailsCard.title`                                            | Details card title                                                                                 | -                           |
+| `EntityDetailsCard.attributes.[FIELD]`                               | Label of an attribute                                                                              | `[FIELD]` dynamic           |
+| `EntityDetailsCard.options.[FIELD].[ITEM]`                           | Label of an item of a field with `type: 'list'`, falling back to the item                          | `[FIELD]`, `[ITEM]` dynamic |
+| `actions.ButtonsCard.editButton.FormDialogButton.title`              | Edit button label                                                                                  | -                           |
+| `actions.ButtonsCard.editButton.FormDialogButton.submitSuccess`      | Update success notification                                                                        | -                           |
+| `actions.ButtonsCard.editButton.FormDialogButton.submitError`        | Update error notification                                                                          | -                           |
+| `actions.ButtonsCard.editButton.FormDialogButton.FormDialog.title`   | Edition dialog title                                                                               | entity properties           |
+| `actions.ButtonsCard.editButton.FormDialogButton.FormDialog.content` | Edition dialog text                                                                                | entity properties           |
+| `actions.ButtonsCard.editButton.FormDialogButton.FormDialog`         | Scope of the dialog's fields and buttons                                                           | -                           |
+| `avatar.MenuButton.title`                                            | Avatar menu button label, empty for an icon button                                                 | -                           |
+| `avatar.MenuButton.editImageButton.FormDialogButton.*`               | Edit image action, notifications and upload dialog (`FormDialog.fields.file.*` for the file field) | entity properties           |
+| `avatar.MenuButton.deleteImageButton.ConfirmDialogButton.*`          | Delete image action, notifications and confirmation dialog                                         | entity properties           |
 
 `title` and `subtitle` are resolved with `t(key, entity)`: **the entity is the interpolation context, and its attributes are referenced without a prefix** — write `{displayName}`, not `{entity.displayName}`. Both are displayed only when their key exists.
 

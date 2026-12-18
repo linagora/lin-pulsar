@@ -90,7 +90,7 @@ The `formatters` array contains `FieldFormatter` objects that specify:
 - `field` — The attribute name to format
 - `formatter` — The formatter name (e.g., `'toDate'`)
 - `formatOptions` — Configuration options for the formatter
-- `type` — Optional rendering type of the value: `text` (default), `json`, `jinja` (Jinja template, indented when JSON-shaped) or `link`
+- `type` — Optional rendering type of the value: `text` (default), `json`, `jinja` (Jinja template, indented when JSON-shaped), `link` or `list` (items of a list as chips)
 - `to` — With `"type": "link"`, Nunjucks template of the link destination, rendered with the entity (`entity`)
 - `routeDependencies` — With `"type": "link"`, paths the `to` template needs; while any is empty the value is displayed as text
 - `linkAcl` — With `"type": "link"`, [ACL rule](../acl.md) of the link, evaluated with the entity; when it is refused the value is displayed as text
@@ -115,6 +115,14 @@ With `"type": "link"`, the attribute value is rendered as a link to the destinat
     "routeDependencies": ["entity.managerId"]
   }
 ]
+```
+
+With `"type": "list"`, the items of a list value are rendered as chips, each translated with
+`{instanceId}.sections.{key}.EntityDetailsCard.options.{field}.{item}` when the key exists (see
+[InformationCard lists](../components/card/InformationCard.md#lists)):
+
+```json
+"formatters": [{ "field": "scopes", "type": "list" }]
 ```
 
 ---
@@ -213,19 +221,31 @@ Each section card receives:
 - `data-cy="details-section_{key}"`
 - The i18n scope `{instanceId}.sections.{key}` (title: `...EntityDetailsCard.title`, labels: `...EntityDetailsCard.attributes.{field}`)
 - The UI design namespace `{instanceId}.sections.{key}`
+- The `instanceId` of the page, given to the components of its `header-actions` zone
+- `isLoading` while the entity is not loaded yet, its first render included, so that the card shows loading placeholders
+  and renders no `header-actions` zone with an empty entity
 
 ---
 
 ## **Zones**
 
-This page exposes all default generic page zones described in the main **Zones** documentation, plus two additional page-specific zones:
+This page exposes all default generic page zones described in the main **Zones** documentation, plus three additional page-specific zones:
 
-| Zone                      | Location                          | Typical Use                       |
-| ------------------------- | --------------------------------- | --------------------------------- |
-| `{instanceId}.side-left`  | Left sidebar of the details page  | Related entities, navigation menu |
-| `{instanceId}.side-right` | Right sidebar of the details page | Metadata, related information     |
+| Zone                                                             | Location                          | Typical Use                                              |
+| ---------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------- |
+| `{instanceId}.side-left`                                         | Left sidebar of the details page  | Related entities, navigation menu                        |
+| `{instanceId}.side-right`                                        | Right sidebar of the details page | Metadata, related information                            |
+| `{instanceId}.sections.{key}.entity-details-card.header-actions` | Right of the title of a section   | Button editing the section, such as a `FormDialogButton` |
 
-Every zone additionally receives the `entity`, an empty object until the page has loaded it, and the configured `parentPath` — so a plugin rendering its own back navigation does not have to duplicate the path — and the `content.before`, `content.after`, `side-left`, and `side-right` zones also receive `entityId` and `isLoading`.
+The `header-actions` zone of a section is rendered by its `EntityDetailsCard`, with the `entity`, the `instanceId`, the
+UI namespace `{instanceId}.sections.{key}.entity-details-card` and the i18n scope
+`{instanceId}.sections.{key}.EntityDetailsCard` (see
+[EntityDetailsCard header actions zone](../components/card/EntityDetailsCard.md#zones)). It is rendered once the
+entity is loaded, like `header.actions`, but the `actions` ACL of the page does not apply to it: the `acl` of each zone
+entry sets who sees its component. The title section of the card is rendered when the title is translated or the zone
+is rendered.
+
+Every zone rendered by the page additionally receives the `entity`, an empty object until the page has loaded it, and the configured `parentPath` — so a plugin rendering its own back navigation does not have to duplicate the path — and the `content.before`, `content.after`, `side-left`, and `side-right` zones also receive `entityId` and `isLoading`.
 
 `parentPath` is forwarded **as configured**, not as a resolved route: the page renders it through Nunjucks only when it navigates itself. A plugin that builds its own back navigation from this prop must therefore render it too, with the same context — the `entity` it also receives, plus the route parameters and the query string read from `useRoute()`. `EntityProfilePanel` does exactly this.
 
@@ -233,15 +253,16 @@ Every zone additionally receives the `entity`, an empty object until the page ha
 
 ## **Internationalization**
 
-| Key                                                                | Description                                                                                                                         |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `{instanceId}.title`                                               | Optional page title                                                                                                                 |
-| `{instanceId}.error`                                               | Entity loading error notification                                                                                                   |
-| `{instanceId}.notFoundOrAccessDenied`                              | Entity not found or access denied message, notified and displayed instead of the page content, falling back to `{instanceId}.error` |
-| `{instanceId}.ButtonsCard.cancel`                                  | Back button label                                                                                                                   |
-| `{instanceId}.ButtonsCard.edit`                                    | Edit button label                                                                                                                   |
-| `{instanceId}.sections.{key}.EntityDetailsCard.title`              | Section title                                                                                                                       |
-| `{instanceId}.sections.{key}.EntityDetailsCard.attributes.{field}` | Attribute label                                                                                                                     |
+| Key                                                                    | Description                                                                                                                         |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `{instanceId}.title`                                                   | Optional page title                                                                                                                 |
+| `{instanceId}.error`                                                   | Entity loading error notification                                                                                                   |
+| `{instanceId}.notFoundOrAccessDenied`                                  | Entity not found or access denied message, notified and displayed instead of the page content, falling back to `{instanceId}.error` |
+| `{instanceId}.ButtonsCard.cancel`                                      | Back button label                                                                                                                   |
+| `{instanceId}.ButtonsCard.edit`                                        | Edit button label                                                                                                                   |
+| `{instanceId}.sections.{key}.EntityDetailsCard.title`                  | Section title                                                                                                                       |
+| `{instanceId}.sections.{key}.EntityDetailsCard.attributes.{field}`     | Attribute label                                                                                                                     |
+| `{instanceId}.sections.{key}.EntityDetailsCard.options.{field}.{item}` | Label of an item of a field with `type: 'list'`, falling back to the item                                                           |
 
 Default `fr-FR` and `en-US` translations for the components hosted by the zones of the page are available through the
 federated remote `LinPulsar/DetailsPageI18n` (implemented in `src/federation/details-page-i18n.ts`). Setting it as the

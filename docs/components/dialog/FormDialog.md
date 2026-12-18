@@ -139,7 +139,8 @@ A field whose attribute configuration has an `acl` rule refused for `formData` i
 
 When the dialog opens, `formData` is set to `initialFormData` if provided, or `{}` otherwise, and the fields that need
 an initial value get it: the attribute of a `TextList` field is written as a list of strings, an empty list when it is
-absent or `null`. On successful submit or cancel, `formData` is reset to `{}`.
+absent or `null`, and the attribute of a `CheckboxList` field likewise, the values of its `defaultValue` that are part of
+its `values` when it is absent or `null`. On successful submit or cancel, `formData` is reset to `{}`.
 
 ### Field Rendering
 
