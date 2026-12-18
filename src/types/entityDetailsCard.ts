@@ -36,6 +36,12 @@ import type { FieldFormatter } from './ModuleGenericDetailsPageOptions';
 export interface EntityDetailsCardProps
   extends CommonComponentProps, DisplayAclProps {
   /**
+   * Identifier of the instance, given to the components of the `header-actions` zone, such as for the API validation
+   * rules of a form dialog.
+   */
+  instanceId?: string;
+
+  /**
    * Entity object containing the attributes to display.
    * Keys represent attribute names, values represent attribute values.
    */
@@ -68,4 +74,11 @@ export interface EntityDetailsCardProps
    * @default false,
    */
   isLoading?: boolean;
+
+  /**
+   * Whether the entity is loaded. The `header-actions` zone waits for it, so that its actions never act on an empty
+   * entity, and stays rendered while a loaded entity is reloaded.
+   * @default true
+   */
+  isEntityLoaded?: boolean;
 }

@@ -32,6 +32,13 @@ import InformationCard from '../../../../src/components/card/InformationCard.vue
 const mockFormatValue = vi.fn((value) => value);
 
 const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+const mockTe = vi.fn(() => true);
+const mockHasAllowedZoneEntries = vi.fn(() => false);
+const LinPulsarZoneRenderer = vi.hoisted(() => ({
+  name: 'LinPulsarZoneRenderer',
+  props: ['zone', 'entity', 'instanceId', 'uiNamespace', 'i18nScope'],
+  template: '<div />',
+}));
 const translations = { 'options.scopes.email': 'Email address' };
 const mockTranslateOrDefault = vi.fn(
   (defaultValue, key) => translations[key] ?? defaultValue
@@ -45,10 +52,14 @@ vi.mock('@linagora/lin-pulsar-core', async () => {
     useUiDesign: () => ({ ui: vi.fn() }),
     useScopedI18n: () => ({
       t: vi.fn(),
-      te: vi.fn(() => true),
+      te: mockTe,
       translateOrDefault: mockTranslateOrDefault,
     }),
     useValueFormatter: () => ({ formatValue: mockFormatValue }),
+    useLinPulsarZoneStore: () => ({
+      hasAllowedZoneEntries: mockHasAllowedZoneEntries,
+    }),
+    LinPulsarZoneRenderer,
   };
 });
 
@@ -57,6 +68,8 @@ describe('Test component: EntityDetailsCard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockTe.mockReturnValue(true);
+    mockHasAllowedZoneEntries.mockReturnValue(false);
     wrapper = shallowMount(EntityDetailsCard, {
       props: {
         uiNamespace: 'namespace',
@@ -95,6 +108,12 @@ describe('Test component: EntityDetailsCard', () => {
       await wrapper.vm.$nextTick();
 
       expect(wrapper.vm.showRemainingFields).toEqual(true);
+    });
+  });
+
+  describe('Test props: isEntityLoaded', () => {
+    it('should use default value', async () => {
+      expect(wrapper.vm.isEntityLoaded).toEqual(true);
     });
   });
 
@@ -330,6 +349,86 @@ describe('Test component: EntityDetailsCard', () => {
       });
       expect(nameCard.props('to')).toBeUndefined();
       expect(nameCard.props('routeDependencies')).toBeUndefined();
+    });
+  });
+
+  describe('Test header actions', () => {
+    const props = {
+      uiNamespace: 'page.sections.oidc',
+      i18nScope: 'page.sections.oidc',
+      instanceId: 'id',
+      entity: { id: 'c1', scopes: ['openid'] },
+    };
+
+    it('should render the header-actions zone with the entity, the instance, its namespace and scope', () => {
+      mockHasAllowedZoneEntries.mockReturnValue(true);
+      wrapper = shallowMount(EntityDetailsCard, {
+        props,
+        global: { renderStubDefaultSlot: true },
+      });
+
+      expect(wrapper.findComponent(LinPulsarZoneRenderer).props()).toEqual({
+        zone: 'page.sections.oidc.entity-details-card.header-actions',
+        entity: props.entity,
+        instanceId: 'id',
+        uiNamespace: 'page.sections.oidc.entity-details-card',
+        i18nScope: 'page.sections.oidc.EntityDetailsCard',
+      });
+    });
+
+    it('should show the title section when the zone has an allowed component, without title', () => {
+      mockTe.mockReturnValue(false);
+      mockHasAllowedZoneEntries.mockReturnValue(true);
+      wrapper = shallowMount(EntityDetailsCard, { props });
+
+      expect(wrapper.vm.showTitleSection).toBe(true);
+      expect(mockHasAllowedZoneEntries).toHaveBeenCalledWith(
+        'page.sections.oidc.entity-details-card.header-actions',
+        props.entity
+      );
+    });
+
+    it('should show the title section when the title is translated, without zone component', () => {
+      mockTe.mockReturnValue(true);
+      mockHasAllowedZoneEntries.mockReturnValue(false);
+      wrapper = shallowMount(EntityDetailsCard, { props });
+
+      expect(wrapper.vm.showTitleSection).toBe(true);
+    });
+
+    it('should render the zone only once the entity is loaded, so that its actions never act on an empty entity', async () => {
+      mockTe.mockReturnValue(false);
+      mockHasAllowedZoneEntries.mockReturnValue(true);
+      wrapper = shallowMount(EntityDetailsCard, {
+        props: { ...props, isEntityLoaded: false },
+      });
+
+      expect(wrapper.vm.hasHeaderActions).toBe(false);
+      expect(wrapper.vm.showTitleSection).toBe(false);
+
+      await wrapper.setProps({ isEntityLoaded: true });
+
+      expect(wrapper.vm.hasHeaderActions).toBe(true);
+      expect(wrapper.vm.showTitleSection).toBe(true);
+    });
+
+    it('should keep the zone while the loaded entity is reloaded', () => {
+      mockTe.mockReturnValue(false);
+      mockHasAllowedZoneEntries.mockReturnValue(true);
+      wrapper = shallowMount(EntityDetailsCard, {
+        props: { ...props, isLoading: true },
+      });
+
+      expect(wrapper.vm.hasHeaderActions).toBe(true);
+      expect(wrapper.vm.showTitleSection).toBe(true);
+    });
+
+    it('should hide the title section without title nor zone component', () => {
+      mockTe.mockReturnValue(false);
+      mockHasAllowedZoneEntries.mockReturnValue(false);
+      wrapper = shallowMount(EntityDetailsCard, { props });
+
+      expect(wrapper.vm.showTitleSection).toBe(false);
     });
   });
 
