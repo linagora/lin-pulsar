@@ -72,6 +72,9 @@ const fieldTypes: Record<string, Component> = {
   Text: defineAsyncComponent(() => import('./EntityAttributeTextField.vue')),
   Date: defineAsyncComponent(() => import('./EntityAttributeDateField.vue')),
   List: defineAsyncComponent(() => import('./EntityAttributeListField.vue')),
+  CheckboxList: defineAsyncComponent(
+    () => import('./EntityAttributeCheckboxListField.vue')
+  ),
   DynamicList: defineAsyncComponent(
     () => import('./EntityAttributeDynamicListField.vue')
   ),

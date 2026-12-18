@@ -59,6 +59,7 @@ import {
 } from '@linagora/lin-pulsar-core';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useApiEndpointContext } from '../../composables/useApiEndpointContext';
+import { toListValues } from '../../services/fieldValueService';
 import type {
   AttributeFieldProps,
   EntityAttributeFieldOutputs,
@@ -84,16 +85,7 @@ const localI18nScope = `${props.i18nScope}.fields.${props.definition.name}`;
 
 const { ui } = useUiDesign();
 
-const normalizedValues: FieldListValue[] = (() => {
-  const values = props.definition.inputSettings?.values;
-  if (!values?.length) {
-    return [];
-  }
-  if (typeof values[0] === 'string') {
-    return (values as string[]).map((v) => ({ value: v }));
-  }
-  return values as FieldListValue[];
-})();
+const normalizedValues = toListValues(props.definition.inputSettings?.values);
 
 const optionLabel = props.definition.inputSettings?.optionLabel ?? 'value';
 

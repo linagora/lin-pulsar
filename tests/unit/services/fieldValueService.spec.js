@@ -24,9 +24,28 @@
  * LinOpenFactory software.
  */
 import { describe, expect, it } from 'vitest';
-import { toTextList } from '../../../src/services/fieldValueService';
+import {
+  toListValues,
+  toTextList,
+} from '../../../src/services/fieldValueService';
 
 describe('Test service: fieldValueService', () => {
+  describe('Test function: toListValues', () => {
+    it('should give an option of each string, and keep each option', () => {
+      const option = { value: 'B', filterContext: { type: 'x' } };
+
+      const values = toListValues(['A', option]);
+
+      expect(values).toEqual([{ value: 'A' }, option]);
+      expect(values[1]).toBe(option);
+    });
+
+    it('should give no option without values', () => {
+      expect(toListValues(undefined)).toEqual([]);
+      expect(toListValues([])).toEqual([]);
+    });
+  });
+
   describe('Test function: toTextList', () => {
     it('should read a list as a list of strings', () => {
       expect(toTextList(['A', 2])).toEqual(['A', '2']);
