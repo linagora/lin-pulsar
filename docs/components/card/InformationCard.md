@@ -17,17 +17,17 @@ It supports optional icons, loading states, and custom content through slots.
 
 ## **⚙️ Props**
 
-| Prop name           | Type                                          | Default     | Description                                                                                                                                                                      |
-| ------------------- | --------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `label`             | `String`                                      | `''`        | Text label describing the displayed value                                                                                                                                        |
-| `value`             | `unknown`                                     | `undefined` | Value to display when not in a loading state; a dash is displayed when empty                                                                                                     |
-| `type`              | `'text'` \| `'json'` \| `'jinja'` \| `'link'` | `'text'`    | Rendering type of the value (see [JSON values](#json-values), [Jinja templates](#jinja-templates) and [Links](#links))                                                           |
-| `entity`            | `Record<string, unknown> \| null`             | `undefined` | With `type="link"`, entity used as the `to` template context (`{ entity }`)                                                                                                      |
-| `to`                | `String`                                      | `undefined` | With `type="link"`, Nunjucks template of the link destination, rendered with `entity`                                                                                            |
-| `routeDependencies` | `string[]`                                    | `undefined` | With `type="link"`, paths the `to` template needs (e.g. `["entity.managerId"]`); while any is empty the value is displayed as text                                               |
-| `isLoading`         | `Boolean`                                     | `false`     | Enables the loading state and displays a skeleton placeholder                                                                                                                    |
-| `acl`               | `AclRule`                                     | `undefined` | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                     |
-| `linkAcl`           | `AclRule`                                     | `undefined` | With `type: 'link'`, ACL rule of the link, evaluated with `entity` and forwarded to the EntityLink: when it is refused, the value is displayed as text (see [ACL](../../acl.md)) |
+| Prop name           | Type                                                      | Default     | Description                                                                                                                                                                      |
+| ------------------- | --------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`             | `String`                                                  | `''`        | Text label describing the displayed value                                                                                                                                        |
+| `value`             | `unknown`                                                 | `undefined` | Value to display when not in a loading state; a dash is displayed when empty                                                                                                     |
+| `type`              | `'text'` \| `'json'` \| `'jinja'` \| `'link'` \| `'list'` | `'text'`    | Rendering type of the value (see [JSON values](#json-values), [Jinja templates](#jinja-templates), [Links](#links) and [Lists](#lists))                                          |
+| `entity`            | `Record<string, unknown> \| null`                         | `undefined` | With `type="link"`, entity used as the `to` template context (`{ entity }`)                                                                                                      |
+| `to`                | `String`                                                  | `undefined` | With `type="link"`, Nunjucks template of the link destination, rendered with `entity`                                                                                            |
+| `routeDependencies` | `string[]`                                                | `undefined` | With `type="link"`, paths the `to` template needs (e.g. `["entity.managerId"]`); while any is empty the value is displayed as text                                               |
+| `isLoading`         | `Boolean`                                                 | `false`     | Enables the loading state and displays a skeleton placeholder                                                                                                                    |
+| `acl`               | `AclRule`                                                 | `undefined` | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                     |
+| `linkAcl`           | `AclRule`                                                 | `undefined` | With `type: 'link'`, ACL rule of the link, evaluated with `entity` and forwarded to the EntityLink: when it is refused, the value is displayed as text (see [ACL](../../acl.md)) |
 
 ---
 
@@ -79,6 +79,22 @@ click opens the route in a new tab.
 
 ```vue
 <InformationCard label="Manager" type="link" :value="account.manager" :entity="account" to="/accounts/{{ entity.managerId | urlencode }}" :route-dependencies="['entity.managerId']" />
+```
+
+---
+
+## **🏷️ Lists**
+
+With `type="list"`, the items of a list value are rendered as chips (`q-chip`), in their order:
+
+- items that are `null`, `undefined` or `''` are left out, the others are displayed as strings;
+- a list without any item left is displayed as a dash;
+- a value that is not a list is displayed as text.
+
+The card displays the items as given: [EntityDetailsCard](./EntityDetailsCard.md) translates them before.
+
+```vue
+<InformationCard label="Scopes" type="list" :value="['openid', 'email']" />
 ```
 
 ---
@@ -183,6 +199,7 @@ The component uses the `lin-pulsar-core` design system through `useUiDesign()`, 
 
 - **Card container**: `{uiNamespace}.information-card` → applies to `q-card`
 - **Icon**: `{uiNamespace}.information-card` → applies to `q-icon`, rendered only when its `name` is set
+- **List chips**: `{uiNamespace}.information-card` → applies to each `q-chip` of a value with `type="list"`
 - **Title section**: `{uiNamespace}.information-card.title-section` → applies to the `q-card-section` holding the icon and the label
 - **Content section**: `{uiNamespace}.information-card.content-section` → applies to the `q-card-section` holding the value
 
@@ -194,6 +211,7 @@ Here is a sample JSON configuration for the design system:
     "information-card": {
       "q-card": { "flat": true, "bordered": true },
       "q-icon": { "name": "info", "color": "primary" },
+      "q-chip": { "dense": true, "color": "primary", "text-color": "white" },
       "title-section": {
         "q-card-section": {}
       },

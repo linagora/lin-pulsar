@@ -32,13 +32,28 @@
     v-bind="uiProps.card"
   >
     <q-card-section
-      v-if="te('title')"
+      v-if="showTitleSection"
       v-bind="uiProps.titleSection"
-      class="entity-details-card--title"
+      class="row items-center no-wrap entity-details-card--title"
     >
-      <h4 class="text-subtitle1">
+      <h4
+        v-if="te('title')"
+        class="text-subtitle1"
+      >
         {{ t('title') }}
       </h4>
+      <div
+        v-if="hasHeaderActions"
+        class="q-ml-auto row items-center q-gutter-sm"
+      >
+        <LinPulsarZoneRenderer
+          :zone="headerActionsZone"
+          :entity="entity"
+          :instance-id="instanceId"
+          :ui-namespace="localUiNamespace"
+          :i18n-scope="localI18nScope"
+        />
+      </div>
     </q-card-section>
     <q-card-section v-bind="uiProps.contentSection">
       <div class="flex entity-details-card--container">
@@ -70,6 +85,8 @@ import type {
 } from '@linagora/lin-pulsar-core';
 import {
   getNestedValue,
+  LinPulsarZoneRenderer,
+  useLinPulsarZoneStore,
   useScopedI18n,
   useUiDesign,
   useValueFormatter,
@@ -93,7 +110,9 @@ const isAllowedByAcl = useDisplayAcl(
 
 const { formatValue } = useValueFormatter();
 const { ui } = useUiDesign();
-const { t, te } = useScopedI18n(`${props.i18nScope}.EntityDetailsCard`);
+const localI18nScope = `${props.i18nScope}.EntityDetailsCard`;
+const { t, te, translateOrDefault } = useScopedI18n(localI18nScope);
+const { hasAllowedZoneEntries } = useLinPulsarZoneStore();
 
 const fieldNames = computed<string[]>(() => {
   const entityFieldNames = Object.keys(props.entity);
@@ -120,13 +139,35 @@ const values = computed<Record<string, unknown>>(() => {
     const value = format?.formatter
       ? formatValue(rawValue, format.formatter, format.formatOptions)
       : rawValue;
-    // JSON values are kept raw so that the InformationCard can pretty-print them.
-    acc[name] = format?.type === 'json' ? value : `${value ?? ''}`;
+    if (format?.type === 'list' && Array.isArray(value)) {
+      // List items are kept as a list so that the InformationCard renders them as chips.
+      acc[name] = value
+        .filter((item) => item != null)
+        .map((item) =>
+          translateOrDefault(String(item), `options.${name}.${item}`)
+        );
+    } else {
+      // JSON values are kept raw so that the InformationCard can pretty-print them.
+      acc[name] = format?.type === 'json' ? value : `${value ?? ''}`;
+    }
     return acc;
   }, {});
 });
 
 const localUiNamespace = `${props.uiNamespace}.entity-details-card`;
+const headerActionsZone = `${localUiNamespace}.header-actions`;
+
+/**
+ * Whether the `header-actions` zone is rendered: the entity is loaded, so that its actions never act on an empty entity,
+ * and the zone holds a component allowed by its ACL rule for the entity of the card.
+ */
+const hasHeaderActions = computed(
+  () =>
+    !props.isLoading && hasAllowedZoneEntries(headerActionsZone, props.entity)
+);
+
+/** Whether the title section is rendered: the title is translated, or the `header-actions` zone is rendered. */
+const showTitleSection = computed(() => te('title') || hasHeaderActions.value);
 
 const uiProps = {
   card: ui<LinPulsarQCardProps>(localUiNamespace, 'q-card'),

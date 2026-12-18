@@ -199,6 +199,9 @@ The library organizes components by category. For each component, documentation 
 - 📋 **EntityAttributeListField** — Single-selection dropdown for list attributes with predefined values
   → Documentation is inside: [`EntityAttributeListField.md`](./docs/components/field/EntityAttributeListField.md)
 
+- ☑️ **EntityAttributeCheckboxListField** — Checkboxes selecting several values of a predefined list, such as the scopes of a client
+  → Documentation is inside: [`EntityAttributeCheckboxListField.md`](./docs/components/field/EntityAttributeCheckboxListField.md)
+
 - 📋 **EntityAttributeDynamicListField** — Single or multiple selection dropdown for dynamic list attributes with lazy loading from a backend endpoint
   → Documentation is inside: [`EntityAttributeDynamicListField.md`](./docs/components/field/EntityAttributeDynamicListField.md)
 

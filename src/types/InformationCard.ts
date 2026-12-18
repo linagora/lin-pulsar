@@ -33,8 +33,9 @@ import type { CommonComponentProps, DisplayAclProps } from './common';
  * - `json`: the value (object or JSON string) is pretty-printed with syntax highlighting.
  * - `jinja`: the value is displayed as a Jinja template in a monospace block, indented when JSON-shaped.
  * - `link`: the value is displayed as a router link to the destination rendered from `to`.
+ * - `list`: the items of a list value are displayed as chips.
  */
-export type InformationCardType = 'text' | 'json' | 'jinja' | 'link';
+export type InformationCardType = 'text' | 'json' | 'jinja' | 'link' | 'list';
 
 /**
  * Props definition for the InformationCard component.
@@ -64,6 +65,8 @@ export interface InformationCardProps
    * that is not valid JSON is displayed as text.
    * With `jinja`, a Jinja template is displayed in a monospace block, indented when it is JSON-shaped.
    * With `link`, the value is displayed as a router link to the destination rendered from `to`.
+   * With `list`, the non-empty items of a list value are displayed as chips; a list without items is displayed as a
+   * dash, and a value that is not a list as text.
    * @default 'text'
    */
   type?: InformationCardType;

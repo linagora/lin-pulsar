@@ -191,6 +191,7 @@ export function postInit(config: ModuleHostConfig<unknown>) {
 | `GenericSortableListCard`                                 | [GenericSortableListCard.md](./components/card/GenericSortableListCard.md)   |
 | `GenericEditableTableCard`                                | [GenericEditableTableCard.md](./components/card/GenericEditableTableCard.md) |
 | `GenericTreeCard`                                         | [GenericTreeCard.md](./components/card/GenericTreeCard.md)                   |
+| `EntityDetailsCard`                                       | [EntityDetailsCard.md](./components/card/EntityDetailsCard.md)               |
 | `MenuButton`                                              | [MenuButton.md](./components/button/MenuButton.md)                           |
 | `GenericEntityTable`                                      | [GenericEntityTable.md](./components/table/GenericEntityTable.md)            |
 

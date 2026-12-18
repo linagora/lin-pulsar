@@ -24,6 +24,7 @@ and internationalization, making it well suited for entity detail and summary vi
 | Prop name             | Type                      | Default | Required | Description                                                                                                                  |
 | --------------------- | ------------------------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `entity`              | `Record<string, unknown>` | —       | Yes      | Entity object containing the attributes to display                                                                           |
+| `instanceId`          | `String`                  | —       | No       | Identifier of the instance, given to the components of the [`header-actions` zone](#zones)                                   |
 | `fieldOrder`          | `string[]`                | `[]`    | No       | Explicit order of fields to render                                                                                           |
 | `showRemainingFields` | `Boolean`                 | `false` | No       | Whether to display entity fields not listed in `fieldOrder`                                                                  |
 | `isLoading`           | `Boolean`                 | `false` | No       | Enables loading state for all child `InformationCard` components                                                             |
@@ -53,6 +54,11 @@ The component determines which fields to display as follows:
 - Field names support **dot notation** to target values located inside sub-objects of the entity (e.g. `extraParameters.login`, resolved with `getNestedValue` from lin-pulsar-core)
 - Missing or `null` values, including unresolvable nested paths, are coerced to an empty string
 - Values are rendered as strings, except fields whose formatter has `type: 'json'`: their value is kept raw so that the `InformationCard` can pretty-print it
+- With `type: 'list'`, a list value is kept as a list: its `null` and `undefined` items are left out, and each other item
+  is translated with `EntityDetailsCard.options.{field}.{item}`, falling back to the item itself, so that the
+  `InformationCard` renders the items as chips (see [InformationCard lists](./InformationCard.md#lists)); a value that
+  is not a list is rendered as a string. The card has no field definition: the `optionLabel` of a `CheckboxList` field
+  is not read, so a label other than the item needs its `options.{field}.{item}` key
 - Each `InformationCard` receives the `entity`, and the `type`, `to`, `routeDependencies` and `linkAcl` of its field
   formatter, so that a field with `type: 'link'` is rendered as a link (see [InformationCard links](./InformationCard.md#links))
 
@@ -63,7 +69,8 @@ The component determines which fields to display as follows:
 ## **🧩 Rendered Structure**
 
 - A `q-card` container styled via the design system
-- A localized title section
+- A title section, rendered when the title is translated or when the `header-actions` zone is rendered: the localized
+  title on the left, the components of the zone on the right
 - A flexible container holding multiple `InformationCard` components
 - Each attribute:
   - Uses a localized label
@@ -86,7 +93,33 @@ t('EntityDetailsCard.title');
 t(`EntityDetailsCard.attributes.${field}`);
 ```
 
+- The items of a field with `type: 'list'` are resolved per value, falling back to the value itself:
+
+```ts
+translateOrDefault(item, `EntityDetailsCard.options.${field}.${item}`);
+```
+
 This allows full localization of entity metadata without hardcoding labels.
+
+---
+
+## **🧩 Zones**
+
+The title section renders a `LinPulsarZoneRenderer` on its right, for the zone
+`{uiNamespace}.entity-details-card.header-actions`, once the entity is loaded (`isLoading` is `false`), so that its
+actions never act on an empty entity, and when the zone holds a component allowed by its ACL rule for the entity. Its
+components receive:
+
+| Prop           | Value                               |
+| -------------- | ----------------------------------- |
+| `entity`       | The `entity` of the card            |
+| `instance-id`  | The `instanceId` of the card        |
+| `ui-namespace` | `{uiNamespace}.entity-details-card` |
+| `i18n-scope`   | `{i18nScope}.EntityDetailsCard`     |
+
+A typical use is a `FormDialogButton` editing the attributes of the card. In a
+[GenericDetailsPage](../../pages/GenericDetailsPage.md), the zone of a section is
+`{instanceId}.sections.{sectionKey}.entity-details-card.header-actions`.
 
 ---
 
@@ -202,7 +235,7 @@ Here is a sample JSON configuration for the design system:
 ## **📌 Notes**
 
 - This component is strictly read-only and intended for display purposes
-- Attribute values are stringified before rendering, except JSON-typed fields
+- Attribute values are stringified before rendering, except JSON-typed fields and lists of list-typed fields
 - All child cards share the same loading state
 - Styling and behavior can be customized via the UI design system namespace
 - Ideal for entity detail pages, summary panels, and administrative views

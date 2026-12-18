@@ -28,7 +28,8 @@ import type { LinPulsarAttributeConfiguration } from '@linagora/lin-pulsar-core'
 import { getNestedValue, setNestedValue } from '@linagora/lin-pulsar-core';
 import type { MaybeRefOrGetter, WritableComputedRef } from 'vue';
 import { computed, ref, toValue } from 'vue';
-import { toTextList } from '../services/fieldValueService';
+import { toListValues, toTextList } from '../services/fieldValueService';
+import type { FieldCheckboxListSettings } from '../types/field';
 import { useAclRule } from './useAclRule';
 
 /**
@@ -39,11 +40,37 @@ import { useAclRule } from './useAclRule';
 const keepValue = (value: unknown) => value;
 
 /**
- * Initial value of each input type that needs one, computed from the value read in the entity. It returns the value
- * itself when it is kept as it is.
+ * Initial value of a `CheckboxList` field: the list of strings it shows, or, for an absent or `null` attribute, the
+ * values of its `defaultValue` that are part of its `values`, an empty list without them.
+ * @param value - The attribute value read from the entity.
+ * @param field - The definition of the field.
+ * @returns The selected values.
  */
-const initialValues: Record<string, (value: unknown) => unknown> = {
+function toCheckboxListValue(
+  value: unknown,
+  field: LinPulsarAttributeConfiguration
+): string[] {
+  if (value != null) {
+    return toTextList(value);
+  }
+
+  const settings = field.inputSettings as FieldCheckboxListSettings | undefined;
+  const known = toListValues(settings?.values).map((option) => option.value);
+  return toTextList(settings?.defaultValue).filter((item) =>
+    known.includes(item)
+  );
+}
+
+/**
+ * Initial value of each input type that needs one, computed from the value read in the entity and the definition of
+ * the field. It returns the value itself when it is kept as it is.
+ */
+const initialValues: Record<
+  string,
+  (value: unknown, field: LinPulsarAttributeConfiguration) => unknown
+> = {
   TextList: toTextList,
+  CheckboxList: toCheckboxListValue,
 };
 
 /**
@@ -59,7 +86,7 @@ function initializeFieldValues(
   return fields.reduce((initialized, field) => {
     const currentFieldValue = getNestedValue(initialized, field.name);
     const toInitialValue = initialValues[field.input] ?? keepValue;
-    const initialValue = toInitialValue(currentFieldValue);
+    const initialValue = toInitialValue(currentFieldValue, field);
 
     return initialValue === currentFieldValue
       ? initialized
@@ -70,7 +97,8 @@ function initializeFieldValues(
 /**
  * Holds the entity of a form, so that every entity it holds carries the initial value of the displayed fields that
  * need one: the attribute of a `TextList` field is written as the list of strings the field shows, an empty list when
- * it is absent or `null`, so that a request sends that list even when the field is left untouched. The fields themselves
+ * it is absent or `null`, and the attribute of a `CheckboxList` field likewise, its known default values when it is
+ * absent or `null`, so that a request sends that list even when the field is left untouched. The fields themselves
  * only write the entity when the user changes it: written on their mount, each field would emit a copy of the same
  * entity, and only the copy of the last one would be kept.
  *

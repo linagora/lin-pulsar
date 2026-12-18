@@ -45,10 +45,11 @@ zone entry needs the rule, written for the item, to hide it (see
 [GenericSortableListCard](./components/card/GenericSortableListCard.md#local-item-updates)).
 
 Some containers are not rendered when nothing is displayed in them: `LifecycleButtonsCard`, `LifecyclePanel`, a form
-section of `GenericCreationPage`, the actions column of `GenericEditableTableCard`, and the actions column of
-`GenericTablePage`, which also counts the see button of each row. They only read the `acl` of the entries of their
-zones: a component that hides itself through its own `props.acl` still counts, and leaves an empty container. To hide
-such a component, put its rule on its zone entry, next to `zone` and `plugin`.
+section of `GenericCreationPage`, the title section of `EntityDetailsCard` without title, the actions column of
+`GenericEditableTableCard`, and the actions column of `GenericTablePage`, which also counts the see button of each row.
+They only read the `acl` of the entries of their zones: a component that hides itself through its own `props.acl` still
+counts, and leaves an empty container. To hide such a component, put its rule on its zone entry, next to `zone` and
+`plugin`.
 
 ---
 
@@ -72,7 +73,8 @@ Neither the `acl` of a zone entry nor the `acl` of a component without actions w
 attributes of the entity is evaluated with the empty entity in the meantime. It can therefore display, for the time of
 the load, a component that the loaded entity refuses, such as a `ConfirmDialogButton` whose `url` is then rendered
 without the identifier of the entity. On a details page, put the buttons acting on the entity in the `header.actions`
-zone, rendered once the entity is loaded. Elsewhere, write their rule so that it refuses an entity without identifier.
+zone, or in the `header-actions` zone of a section, both rendered once the entity is loaded. Elsewhere, write their rule
+so that it refuses an entity without identifier.
 
 Particular cases:
 
@@ -85,8 +87,8 @@ Particular cases:
   the same, and has no validation rule.
   A hidden field only drops a value made invalid, it never introduces one: a hidden `EntityAttributeListField` writes
   its `defaultValue` once displayed, the creation form of `GenericSortableListCard` is not pre-filled with the
-  `defaultValue` of a hidden field, and the attribute of a hidden `EntityAttributeTextListField` is not initialized to
-  an empty list.
+  `defaultValue` of a hidden field, and the attribute of a hidden `EntityAttributeTextListField` or
+  `EntityAttributeCheckboxListField` is not initialized, neither to an empty list nor to its `defaultValue`.
   `FormDialog` hides the container of a hidden field, and `GenericCreationPage` and `GenericEditionPage` hide a form
   section whose fields are all hidden, unless a zone of the section of `GenericCreationPage` has an entry allowed for
   the entity: the field components stay instantiated. In `AdvancedSearchCard`, a filter is a field of the filters: a
