@@ -100,7 +100,8 @@ When the page is mounted:
 4. When the `acl` rule is allowed for the loaded entity, or when there is none:
 
    - The fields that need an initial value get it (a `TextList` attribute is written as a list of strings, an empty
-     list when it is absent or `null`).
+     list when it is absent or `null`; a `CheckboxList` attribute likewise, its known `defaultValue` when it is absent
+     or `null`).
    - The entity data populates the form fields.
 
 5. When the `acl` rule is refused for the loaded entity:
