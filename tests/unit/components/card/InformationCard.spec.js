@@ -276,6 +276,68 @@ describe('Test component: InformationCard', () => {
     });
   });
 
+  describe('Test computed: isList', () => {
+    it('should be true for a list value with the list type', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: [] },
+      });
+
+      expect(wrapper.vm.isList).toBe(true);
+    });
+
+    it('should be false for a value that is not a list, displayed as text', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: 'openid' },
+      });
+
+      expect(wrapper.vm.isList).toBe(false);
+      expect(wrapper.vm.displayValue).toBe('openid');
+    });
+
+    it('should be false when the type is not list', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, value: ['openid'] },
+      });
+
+      expect(wrapper.vm.isList).toBe(false);
+    });
+  });
+
+  describe('Test computed: listItems', () => {
+    it('should give the items of a list value as strings', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: ['openid', 2] },
+      });
+
+      expect(wrapper.vm.listItems).toEqual(['openid', '2']);
+    });
+
+    it('should leave out the empty items', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: ['openid', null, ''] },
+      });
+
+      expect(wrapper.vm.listItems).toEqual(['openid']);
+    });
+
+    it('should be empty and display a dash for a list without items', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: [null] },
+      });
+
+      expect(wrapper.vm.listItems).toEqual([]);
+      expect(wrapper.vm.displayValue).toBe('-');
+    });
+
+    it('should be empty when the value is not a list', () => {
+      wrapper = shallowMount(InformationCard, {
+        props: { ...defaultProps, type: 'list', value: 'openid' },
+      });
+
+      expect(wrapper.vm.listItems).toEqual([]);
+    });
+  });
+
   describe('Test ACL', () => {
     it('should be displayed without ACL rule', () => {
       wrapper = shallowMount(InformationCard, { props: defaultProps });

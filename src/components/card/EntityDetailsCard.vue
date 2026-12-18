@@ -78,6 +78,7 @@ import { computed } from 'vue';
 import InformationCard from './InformationCard.vue';
 import type { EntityDetailsCardProps } from '../../types/entityDetailsCard';
 import { useDisplayAcl } from '../../composables/useDisplayAcl';
+import { toTextList } from '../../services/fieldValueService';
 
 const props = withDefaults(defineProps<EntityDetailsCardProps>(), {
   fieldOrder: () => [],
@@ -93,7 +94,9 @@ const isAllowedByAcl = useDisplayAcl(
 
 const { formatValue } = useValueFormatter();
 const { ui } = useUiDesign();
-const { t, te } = useScopedI18n(`${props.i18nScope}.EntityDetailsCard`);
+const { t, te, translateOrDefault } = useScopedI18n(
+  `${props.i18nScope}.EntityDetailsCard`
+);
 
 const fieldNames = computed<string[]>(() => {
   const entityFieldNames = Object.keys(props.entity);
@@ -120,8 +123,16 @@ const values = computed<Record<string, unknown>>(() => {
     const value = format?.formatter
       ? formatValue(rawValue, format.formatter, format.formatOptions)
       : rawValue;
-    // JSON values are kept raw so that the InformationCard can pretty-print them.
-    acc[name] = format?.type === 'json' ? value : `${value ?? ''}`;
+    if (format?.type === 'list') {
+      // List items are kept as a list, a single value read as a list holding it as the form does, so that the
+      // InformationCard renders them as chips.
+      acc[name] = toTextList(value).map((item) =>
+        translateOrDefault(item, `options.${name}.${item}`)
+      );
+    } else {
+      // JSON values are kept raw so that the InformationCard can pretty-print them.
+      acc[name] = format?.type === 'json' ? value : `${value ?? ''}`;
+    }
     return acc;
   }, {});
 });
