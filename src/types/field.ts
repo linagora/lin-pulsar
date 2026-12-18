@@ -300,6 +300,33 @@ export interface FieldListSettings extends FieldSettings {
 }
 
 /**
+ * Settings for fields selecting several values of a predefined list with checkboxes (`CheckboxList` input).
+ */
+export interface FieldCheckboxListSettings extends FieldSettings {
+  /**
+   * Property of the values used as the default label of their checkbox, when no `options.<value>` translation exists.
+   * @default 'value'
+   */
+  optionLabel?: string;
+
+  /**
+   * Values offered as checkboxes, as strings or as `FieldListValue` objects. Their `filterContext` is not applied.
+   */
+  values: string[] | FieldListValue[];
+
+  /**
+   * Values written into the entity by the form (`useFormEntity`) when the field is displayed and its attribute holds no
+   * value. Values missing from `values` are left out.
+   */
+  defaultValue?: string[];
+
+  /**
+   * Values whose checkbox is shown, checked or not, but cannot be changed.
+   */
+  disabledValues?: string[];
+}
+
+/**
  * Represents a structured element returned by the DLVP route plugin.
  */
 export interface DynamicListElement {

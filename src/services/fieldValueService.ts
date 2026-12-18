@@ -24,6 +24,19 @@
  * LinOpenFactory software.
  */
 
+import type { FieldListValue } from '../types/field';
+
+/**
+ * Normalizes the `values` setting of a list field to a list of options: a string gives an option of that value.
+ * @param values - The `values` setting, as strings or options.
+ * @returns The options of the field, an empty list without values.
+ */
+export function toListValues(
+  values: string[] | FieldListValue[] | undefined
+): FieldListValue[] {
+  return (values ?? []).map((v) => (typeof v === 'string' ? { value: v } : v));
+}
+
 /**
  * Reads an attribute value as a list of strings: a list gives its items as strings, leaving out its missing items, a
  * single value gives a list holding it, and a missing value gives an empty list. A list of strings is given back as it
