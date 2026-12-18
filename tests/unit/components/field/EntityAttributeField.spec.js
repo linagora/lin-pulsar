@@ -83,6 +83,7 @@ describe('Test component: EntityAttributeField', () => {
         'Text',
         'Date',
         'List',
+        'CheckboxList',
         'DynamicList',
         'TextArea',
         'Email',

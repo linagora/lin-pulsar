@@ -96,6 +96,10 @@ export default defineConfig({
           __dirname,
           'src/components/field/EntityAttributeListField.vue'
         ),
+        './EntityAttributeCheckboxListField': resolve(
+          __dirname,
+          'src/components/field/EntityAttributeCheckboxListField.vue'
+        ),
         './EntityAttributeDynamicListField': resolve(
           __dirname,
           'src/components/field/EntityAttributeDynamicListField.vue'

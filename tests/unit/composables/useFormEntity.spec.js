@@ -169,6 +169,55 @@ describe('Test composable: useFormEntity', () => {
     });
   });
 
+  describe('Test CheckboxList fields', () => {
+    const scopes = (inputSettings) => ({
+      ...field('scopes', 'CheckboxList'),
+      inputSettings: { values: ['openid', 'email'], ...inputSettings },
+    });
+
+    it('should write the known values of the default value for an absent or null attribute', () => {
+      const fields = [scopes({ defaultValue: ['openid', 'unknown'] })];
+
+      expect(setEntity({}, fields)).toEqual({ scopes: ['openid'] });
+      expect(setEntity({ scopes: null }, fields)).toEqual({
+        scopes: ['openid'],
+      });
+    });
+
+    it('should read a single default value, as a List field writes it, as a list holding it', () => {
+      expect(setEntity({}, [scopes({ defaultValue: 'email' })])).toEqual({
+        scopes: ['email'],
+      });
+    });
+
+    it('should write an empty list for an absent attribute without default value', () => {
+      expect(setEntity({}, [scopes()])).toEqual({ scopes: [] });
+    });
+
+    it('should keep the value of the attribute, an empty list included, as a list of strings', () => {
+      const fields = [scopes({ defaultValue: ['openid'] })];
+
+      expect(setEntity({ scopes: [] }, fields)).toEqual({ scopes: [] });
+      expect(setEntity({ scopes: 'email' }, fields)).toEqual({
+        scopes: ['email'],
+      });
+    });
+
+    it('should initialize a TextList and a CheckboxList field of the same form', () => {
+      expect(
+        setEntity({}, [scopes({ defaultValue: ['email'] }), field('codes')])
+      ).toEqual({ scopes: ['email'], codes: [] });
+    });
+
+    it('should leave out a CheckboxList field hidden by its ACL rule', () => {
+      expect(
+        setEntity({}, [
+          { ...scopes({ defaultValue: ['openid'] }), acl: ['refused'] },
+        ])
+      ).toEqual({});
+    });
+  });
+
   describe('Test ACL', () => {
     it('should leave out a TextList field hidden by its ACL rule', () => {
       const entity = { name: 'entity-name' };
