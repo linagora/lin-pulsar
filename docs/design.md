@@ -242,6 +242,7 @@ Card component for displaying information with an optional icon.
     "information-card": {
       "q-card": { "flat": true, "bordered": true },
       "q-icon": { "name": "info", "color": "primary", "size": "sm" },
+      "q-chip": { "dense": true },
       "title-section": {
         "q-card-section": {}
       },
@@ -680,7 +681,8 @@ own segment and fills the row.
 
 ### EntityDetailsCard
 
-Card for displaying entity attribute details. Fields inside the card can be configured individually.
+Card for displaying entity attribute details. Fields inside the card can be configured individually, and the components
+of its `header-actions` zone, such as a `FormDialogButton`, nest their namespace under `entity-details-card`.
 
 **Namespace:** `{uiNamespace}.entity-details-card`
 
@@ -700,6 +702,9 @@ Card for displaying entity attribute details. Fields inside the card can be conf
           "q-card": { "flat": true },
           "q-icon": { "name": "info", "color": "primary" }
         }
+      },
+      "form-dialog-button": {
+        "q-btn": { "flat": true, "icon": "edit" }
       }
     }
   }
@@ -1420,6 +1425,27 @@ Dropdown select field for list attributes.
   "[PARENT_NAMESPACE]": {
     "[FIELD_NAME]": {
       "q-select": { "outlined": true, "dense": true }
+    }
+  }
+}
+```
+
+---
+
+### EntityAttributeCheckboxListField
+
+Checkboxes selecting several values of a list, in a borderless field holding the label, the hint and the validation.
+The component sets `stack-label`, `label`, `hint`, `rules` and `disable` of the `q-field`, and `type`, `options` and
+`disable` of the `q-option-group` itself; the design can override `borderless`.
+
+**Namespace:** `{uiNamespace}` (direct, no suffix)
+
+```json
+{
+  "[PARENT_NAMESPACE]": {
+    "[FIELD_NAME]": {
+      "q-field": { "borderless": true },
+      "q-option-group": { "inline": true, "color": "primary" }
     }
   }
 }
