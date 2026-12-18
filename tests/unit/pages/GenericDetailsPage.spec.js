@@ -174,6 +174,57 @@ describe('Test component: GenericDetailsPage', () => {
     });
   });
 
+  describe('Test sections', () => {
+    it('should show the sections as loading until the entity is loaded, so that their zones never get an empty entity', async () => {
+      wrapper = shallowMount(GenericDetailsPage, {
+        global: {
+          stubs: ['ButtonsCard', 'EntityDetailsCard'],
+          renderStubDefaultSlot: true,
+        },
+      });
+      const sectionsLoading = () =>
+        wrapper
+          .findAllComponents({ name: 'EntityDetailsCard' })
+          .map((section) => section.props('isLoading'));
+
+      expect(sectionsLoading()).toEqual([true, true]);
+
+      await flushPromises();
+
+      expect(sectionsLoading()).toEqual([false, false]);
+    });
+
+    it('should give each section its instance, namespace and scope, for the zone of its header actions', async () => {
+      wrapper = shallowMount(GenericDetailsPage, {
+        global: {
+          stubs: ['ButtonsCard', 'EntityDetailsCard'],
+          renderStubDefaultSlot: true,
+        },
+      });
+      await flushPromises();
+
+      const sections = wrapper.findAllComponents({ name: 'EntityDetailsCard' });
+      expect(
+        sections.map((section) => [
+          section.props('instanceId'),
+          section.props('uiNamespace'),
+          section.props('i18nScope'),
+        ])
+      ).toEqual([
+        [
+          'test-instance-id',
+          'test-instance-id.sections.identity',
+          'test-instance-id.sections.identity',
+        ],
+        [
+          'test-instance-id',
+          'test-instance-id.sections.audit',
+          'test-instance-id.sections.audit',
+        ],
+      ]);
+    });
+  });
+
   describe('Test function: goBack', () => {
     it('should use the browser history when a previous entry exists', () => {
       mockRouterHistoryState.back = '/previous';

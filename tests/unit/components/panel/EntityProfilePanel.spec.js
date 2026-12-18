@@ -838,6 +838,22 @@ describe('Test component: EntityProfilePanel', () => {
     });
   });
 
+  describe('Test details card', () => {
+    it('should give its instance to the details card, for the zone of its header actions', () => {
+      wrapper = shallowMount(EntityProfilePanel, {
+        props: { ...defaultProps, instanceId: 'users-instance' },
+        global: {
+          stubs: ['EntityDetailsCard', 'LinPulsarZoneRenderer'],
+          renderStubDefaultSlot: true,
+        },
+      });
+
+      expect(
+        wrapper.findComponent({ name: 'EntityDetailsCard' }).props('instanceId')
+      ).toBe('users-instance');
+    });
+  });
+
   describe('Test computed: zoneNames', () => {
     it('should build every zone name from the local ui namespace', () => {
       expect(wrapper.vm.zoneNames).toEqual({

@@ -285,6 +285,7 @@
         :field-order="fieldOrder"
         :is-loading="isLoading"
         :formatters="formatters"
+        :instance-id="instanceId"
         :ui-namespace="localUiNamespace"
         :i18n-scope="localI18nScope"
       />
