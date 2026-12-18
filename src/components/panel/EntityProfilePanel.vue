@@ -284,7 +284,9 @@
         :entity="entity"
         :field-order="fieldOrder"
         :is-loading="isLoading"
+        :is-entity-loaded="!isLoading"
         :formatters="formatters"
+        :instance-id="instanceId"
         :ui-namespace="localUiNamespace"
         :i18n-scope="localI18nScope"
       />
