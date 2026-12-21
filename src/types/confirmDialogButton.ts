@@ -78,6 +78,52 @@ export interface ConfirmDialogButtonProps
    * reloading a table through the `reloadTableOn` option of a table page.
    */
   emitOnSubmit?: string;
+
+  /**
+   * When set, the component waits after a successful request for the end of the job it started, for example a
+   * recomputation answered by `202 Accepted`: it requests the status URL at once, then every `interval`, until the
+   * `until` template renders to `true` or `timeout` expires. The dialog does not wait for it, and the button stays
+   * disabled meanwhile. It tolerates two consecutive failed status requests and stops at the third.
+   */
+  waitForCompletion?: ConfirmDialogButtonCompletion;
+
+  /**
+   * When set with `waitForCompletion`, the component emits an event with this key on `uiEventSubject` once the job is
+   * complete, with the body of the last status response as data. Lets a hosting page reload what the job changed,
+   * for example a table through its `reloadOn` option.
+   */
+  emitOnCompletion?: string;
+}
+
+/**
+ * How the `ConfirmDialogButton` component waits for the end of the job started by its request.
+ */
+export interface ConfirmDialogButtonCompletion {
+  /**
+   * Status URL, defined as a Nunjucks template rendered with `entity`, `parent` and `response`, the body of the
+   * response to the request. Requested with the `GET` method.
+   */
+  url: string;
+
+  /**
+   * Nunjucks template rendered with `entity`, `parent`, `response` and `status`, the body of the last status response:
+   * the job is complete when it renders to `true`, for example `"{{ not status.running }}"`.
+   */
+  until: string;
+
+  /**
+   * Delay between two status requests, in milliseconds. A value that is not a positive number falls back to the
+   * default.
+   * @default 2000
+   */
+  interval?: number;
+
+  /**
+   * Time after which the component stops waiting, in milliseconds, and notifies the user with `completionTimeout`. A
+   * value that is not a positive number falls back to the default.
+   * @default 300000
+   */
+  timeout?: number;
 }
 
 /**
