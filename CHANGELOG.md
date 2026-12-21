@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.5](https://github.com/linagora/lin-pulsar/compare/v0.4.4...v0.4.5) (2026-12-21)
+
+
+### Features
+
+* display the selected nodes of EntityAttributeTreeField as removable chips ([4db8b48](https://github.com/linagora/lin-pulsar/commit/4db8b483be371b81ee2dd9107fa8faa6e8c539cf))
+* select several nodes in EntityAttributeTreeField with the multiple setting ([03c69c6](https://github.com/linagora/lin-pulsar/commit/03c69c68a84f771f3166ec09bafd2dd0f1dd7378))
+
+
+### Bug Fixes
+
+* tick the selectable nodes of a tickeable GenericTree on click, Enter and Space ([800107f](https://github.com/linagora/lin-pulsar/commit/800107f6e1725c286fbd680cb6e55560f84731e1))
+
 ### [0.4.4](https://github.com/linagora/lin-pulsar/compare/v0.4.3...v0.4.4) (2026-12-21)
 
 
