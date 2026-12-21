@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.4](https://github.com/linagora/lin-pulsar/compare/v0.4.3...v0.4.4) (2026-12-21)
+
+
+### Features
+
+* add the CheckboxList field selecting several values of a list with checkboxes ([5be6d6e](https://github.com/linagora/lin-pulsar/commit/5be6d6e5483ddedda3455de2f9dba4d8acd270e6))
+* display the values of a list field of EntityDetailsCard as translated chips ([af53418](https://github.com/linagora/lin-pulsar/commit/af53418558eeda6ebf2e071ef83e6b7c236c56ca))
+* render a header-actions zone in the title section of EntityDetailsCard ([eeb4d35](https://github.com/linagora/lin-pulsar/commit/eeb4d35f32e155668dd36df24df501aa786ec3e8))
+
 ### [0.4.3](https://github.com/linagora/lin-pulsar/compare/v0.4.2...v0.4.3) (2026-12-15)
 
 
