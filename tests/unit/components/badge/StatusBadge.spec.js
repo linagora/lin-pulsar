@@ -25,25 +25,36 @@
  */
 
 import { shallowMount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StatusBadge from '../../../../src/components/badge/StatusBadge.vue';
 
 const mockIsAllowed = vi.fn((acl) => !acl?.includes('refused'));
+const mockUiDesign = { value: {} };
+const mockMessages = { value: [] };
 
 vi.mock('@linagora/lin-pulsar-core', async () => {
   const { getNestedValue } = await vi.importActual('@linagora/lin-pulsar-core');
   return {
     useLinPulsarAcl: () => ({ isAllowed: mockIsAllowed }),
     getNestedValue,
+    getUiDesign: () => mockUiDesign.value,
     useUiDesign: () => ({ ui: vi.fn(() => ({})) }),
   };
 });
 
 vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ t: vi.fn((key) => key) }),
+  useI18n: () => ({
+    t: vi.fn((key) => key),
+    te: vi.fn((key) => mockMessages.value.includes(key)),
+  }),
 }));
 
 describe('Test component: StatusBadge', () => {
+  beforeEach(() => {
+    mockUiDesign.value = {};
+    mockMessages.value = [];
+  });
+
   /**
    * Mounts the component with the given props.
    * @param props - Props overriding the defaults.
@@ -86,6 +97,77 @@ describe('Test component: StatusBadge', () => {
       const wrapper = mountComponent({ valueKey: 'extraParameters.status' });
 
       expect(wrapper.vm.statusValue).toBe('UNKNOWN');
+    });
+
+    it('should fall back to the default value when the value is empty', () => {
+      const wrapper = mountComponent({ entity: { status: '' } });
+
+      expect(wrapper.vm.statusValue).toBe('UNKNOWN');
+    });
+
+    it('should fall back to the default value when the value is null', () => {
+      const wrapper = mountComponent({ entity: { status: null } });
+
+      expect(wrapper.vm.statusValue).toBe('UNKNOWN');
+    });
+
+    it('should keep a zero value instead of the default value', () => {
+      const wrapper = mountComponent({ entity: { status: 0 } });
+
+      expect(wrapper.vm.statusValue).toBe(0);
+    });
+
+    it('should keep a false value instead of the default value', () => {
+      const wrapper = mountComponent({
+        entity: { allow: false },
+        valueKey: 'allow',
+      });
+
+      expect(wrapper.vm.statusValue).toBe(false);
+    });
+  });
+
+  describe('Test computed: labelKey', () => {
+    it('should translate the value under the value key when this translation exists', () => {
+      mockMessages.value = ['StatusBadge.allow.false'];
+      const wrapper = mountComponent({
+        entity: { allow: false },
+        valueKey: 'allow',
+      });
+
+      expect(wrapper.vm.labelKey).toBe('StatusBadge.allow.false');
+    });
+
+    it('should translate the value alone when no translation exists under the value key', () => {
+      mockMessages.value = [];
+      const wrapper = mountComponent();
+
+      expect(wrapper.vm.labelKey).toBe('StatusBadge.ACTIVE');
+    });
+  });
+
+  describe('Test computed: designNamespace', () => {
+    it('should read the design of the value under the value key when it exists', () => {
+      mockUiDesign.value = {
+        'status-badge': {
+          outdated: { true: { 'q-badge': { color: 'warning' } } },
+        },
+      };
+      const wrapper = mountComponent({
+        entity: { outdated: true },
+        valueKey: 'outdated',
+      });
+
+      expect(wrapper.vm.designNamespace).toBe('status-badge.outdated.true');
+    });
+
+    it('should read the design of the value alone when the value key has no design', () => {
+      mockUiDesign.value = {
+        'status-badge': { ACTIVE: { 'q-badge': { color: 'positive' } } },
+      };
+      const wrapper = mountComponent();
+
+      expect(wrapper.vm.designNamespace).toBe('status-badge.ACTIVE');
     });
   });
 
