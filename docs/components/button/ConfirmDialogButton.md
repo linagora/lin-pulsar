@@ -19,24 +19,28 @@ confirmation, such as deleting the entity of a table row.
 - Emits an event with the API response after a successful request
 - Can notify a hosting page after a request through `emitOnSubmit`, so it can react (e.g. reload
   its table)
+- Can wait for the end of the job started by the request, through `waitForCompletion`, and notify the
+  hosting page once it is complete through `emitOnCompletion`
 
 ---
 
 ## **⚙️ Props**
 
-| Prop name      | Type                              | Default | Description                                                                                                                                                                      |
-| -------------- | --------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `url`          | `String`                          | —       | Request URL, defined as a Nunjucks template                                                                                                                                      |
-| `method`       | `'DELETE' \| 'POST' \| 'PUT'`     | —       | HTTP method used to send the request                                                                                                                                             |
-| `body`         | `Record<string, unknown>`         | `{}`    | JSON payload sent as the request body. Every nested string property is a Nunjucks template. Omitted when empty                                                                   |
-| `entity`       | `Record<string, unknown> \| null` | —       | Entity associated with the current context, provided to the Nunjucks context. Injected by the hosting zone                                                                       |
-| `parent`       | `Record<string, unknown> \| null` | —       | Parent of the entity (e.g. the application owning a role), provided to the Nunjucks context                                                                                      |
-| `disable`      | `String \| Boolean`               | `false` | Disables the button, preventing the dialog from opening. A string is a Nunjucks template rendered with the entity and its parent, disabling the button when it renders to `true` |
-| `instanceId`   | `String`                          | —       | Instance identifier, used as i18n scope fallback                                                                                                                                 |
-| `emitOnSubmit` | `String`                          | —       | When set, emits an event with this key on `uiEventSubject` after a successful request, with the response body as data                                                            |
-| `uiNamespace`  | `String`                          | —       | Base UI namespace used for design system customization                                                                                                                           |
-| `i18nScope`    | `String`                          | —       | Identifier used to scope translations                                                                                                                                            |
-| `acl`          | `AclRule`                         | —       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                     |
+| Prop name           | Type                              | Default | Description                                                                                                                                                                      |
+| ------------------- | --------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`               | `String`                          | —       | Request URL, defined as a Nunjucks template                                                                                                                                      |
+| `method`            | `'DELETE' \| 'POST' \| 'PUT'`     | —       | HTTP method used to send the request                                                                                                                                             |
+| `body`              | `Record<string, unknown>`         | `{}`    | JSON payload sent as the request body. Every nested string property is a Nunjucks template. Omitted when empty                                                                   |
+| `entity`            | `Record<string, unknown> \| null` | —       | Entity associated with the current context, provided to the Nunjucks context. Injected by the hosting zone                                                                       |
+| `parent`            | `Record<string, unknown> \| null` | —       | Parent of the entity (e.g. the application owning a role), provided to the Nunjucks context                                                                                      |
+| `disable`           | `String \| Boolean`               | `false` | Disables the button, preventing the dialog from opening. A string is a Nunjucks template rendered with the entity and its parent, disabling the button when it renders to `true` |
+| `instanceId`        | `String`                          | —       | Instance identifier, used as i18n scope fallback                                                                                                                                 |
+| `emitOnSubmit`      | `String`                          | —       | When set, emits an event with this key on `uiEventSubject` after a successful request, with the response body as data                                                            |
+| `waitForCompletion` | `ConfirmDialogButtonCompletion`   | —       | When set, waits after a successful request for the end of the job it started, by requesting a status URL (see [Waiting for the end of a job](#waiting-for-the-end-of-a-job))     |
+| `emitOnCompletion`  | `String`                          | —       | With `waitForCompletion`, emits an event with this key on `uiEventSubject` once the job is complete, with the body of the last status response as data                           |
+| `uiNamespace`       | `String`                          | —       | Base UI namespace used for design system customization                                                                                                                           |
+| `i18nScope`         | `String`                          | —       | Identifier used to scope translations                                                                                                                                            |
+| `acl`               | `AclRule`                         | —       | ACL rule deciding whether the component is displayed, evaluated with `entity` (see [ACL](../../acl.md)). No rule displays it                                                     |
 
 ### Templating
 
@@ -66,6 +70,46 @@ provided through the `parent` prop:
 
 The component works when `entity` is `null`: templates are then rendered with an empty entity.
 
+### Waiting for the end of a job
+
+An action answered by `202 Accepted` only starts a job, such as a recomputation: `emitOnSubmit` fires
+at once, before the job is done. `waitForCompletion` lets the button wait for its end before notifying
+the hosting page through `emitOnCompletion`:
+
+| Property   | Type     | Default  | Description                                                                                                                                                      |
+| ---------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`      | `String` | —        | Status URL, requested with `GET`. Nunjucks template rendered with `entity`, `parent` and `response`, the body of the response to the request                     |
+| `until`    | `String` | —        | Nunjucks template rendered with `entity`, `parent`, `response` and `status`, the body of the last status response: the job is complete when it renders to `true` |
+| `interval` | `Number` | `2000`   | Delay between two status requests, in milliseconds                                                                                                               |
+| `timeout`  | `Number` | `300000` | Time after which the button stops waiting, in milliseconds                                                                                                       |
+
+```json
+{
+  "url": "/accounts/{{ entity.id }}/recompute-rights",
+  "method": "POST",
+  "waitForCompletion": {
+    "url": "/accounts/{{ entity.id }}/recompute-rights",
+    "until": "{{ not status.running }}"
+  },
+  "emitOnCompletion": "account-rights-recomputed"
+}
+```
+
+- The status URL is requested at once after the request, then every `interval`, until `until` renders
+  to `true`: `emitOnCompletion` (if any) is then published with the status body
+- The dialog closes after the request, without waiting for the job
+- The button stays disabled while it waits, so that a second confirmation cannot start a second wait
+- A failed status request, such as a `502` during a deployment, is retried at the next `interval`: after three
+  consecutive failed status requests, or when the `url` or `until` template cannot be rendered, the button stops
+  waiting and shows a negative notification. When `timeout` expires, it stops waiting and shows a warning notification.
+  `emitOnCompletion` is not published in these cases
+- When the button is unmounted, for example when the user leaves the page, it stops waiting silently, even during a
+  status request
+- An `interval` or a `timeout` that is not a positive number, such as `0` or a string, falls back to its default. The
+  status URL is requested once more after `timeout` has expired only if the previous request was sent before it; a
+  status request that never answers is only stopped by the timeout of the HTTP client of the host
+- Nothing is waited for when the request fails
+
 ---
 
 ## **📤 Events**
@@ -85,8 +129,11 @@ The component works when `entity` is `null`: templates are then rendered with an
   `parent`, and the request is sent with the configured method; an empty body is not sent
 - On success: positive notification, `submitted` event with the API response, the `emitOnSubmit` key
   (if any) published on `uiEventSubject` with the response body
+- With `waitForCompletion`, the status URL is then requested until the job is complete, and the
+  `emitOnCompletion` key (if any) is published on `uiEventSubject` with the last status body (see
+  [Waiting for the end of a job](#waiting-for-the-end-of-a-job))
 - On failure: negative notification, nothing is emitted
-- The dialog closes in both cases
+- The dialog closes in both cases, without waiting for the job
 
 ---
 
@@ -103,6 +150,8 @@ the `instanceId` prop. When neither is provided, the scope is `ConfirmDialogButt
 | `ConfirmationDialog.ButtonsCard.*` | Labels of the dialog buttons (`cancel`, `confirm`, `confirmLoading`)         |
 | `submitSuccess`                    | Notification shown after a successful request                                |
 | `submitError`                      | Notification shown when the request fails                                    |
+| `completionError`                  | Notification shown when `waitForCompletion` stops on errors                  |
+| `completionTimeout`                | Notification shown when the job is not complete before the `timeout`         |
 
 ---
 
