@@ -30,14 +30,18 @@
     v-if="isAllowedByAcl"
     v-bind="uiProps"
   >
-    {{ t(`StatusBadge.${statusValue}`) }}
+    {{ t(labelKey) }}
   </q-badge>
   <!-- v8 ignore stop -->
 </template>
 
 <script setup lang="ts">
 import type { LinPulsarQBadgeProps } from '@linagora/lin-pulsar-core';
-import { getNestedValue, useUiDesign } from '@linagora/lin-pulsar-core';
+import {
+  getNestedValue,
+  getUiDesign,
+  useUiDesign,
+} from '@linagora/lin-pulsar-core';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { type StatusBadgeProps } from '../../types/statusBadge';
@@ -51,14 +55,39 @@ const isAllowedByAcl = useDisplayAcl(
   () => props.entity
 );
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { ui } = useUiDesign();
 
+/** Value of the badge: `false` and `0` are values; a missing, null or empty value falls back to `defaultValue`. */
 const statusValue = computed(() => {
-  return getNestedValue(props.entity, props.valueKey) || props.defaultValue;
+  const value = getNestedValue(props.entity, props.valueKey);
+  return value === undefined || value === null || value === ''
+    ? props.defaultValue
+    : value;
+});
+
+/**
+ * Translation key of the label: the value under the value key (`StatusBadge.<valueKey>.<value>`) when this translation
+ * exists, so that two badges reading different keys can label the same value, such as `true`, differently; the value
+ * alone (`StatusBadge.<value>`) otherwise.
+ */
+const labelKey = computed(() => {
+  const specificKey = `StatusBadge.${props.valueKey}.${statusValue.value}`;
+  return te(specificKey) ? specificKey : `StatusBadge.${statusValue.value}`;
+});
+
+/**
+ * Design namespace of the badge, chosen as the label: the value under the value key (`status-badge.<valueKey>.<value>`)
+ * when a design exists there, the value alone (`status-badge.<value>`) otherwise.
+ */
+const designNamespace = computed(() => {
+  const specificNamespace = `status-badge.${props.valueKey}.${statusValue.value}`;
+  return getNestedValue(getUiDesign(), specificNamespace) === undefined
+    ? `status-badge.${statusValue.value}`
+    : specificNamespace;
 });
 
 const uiProps = computed(() =>
-  ui<LinPulsarQBadgeProps>(`status-badge.${statusValue.value}`, 'q-badge')
+  ui<LinPulsarQBadgeProps>(designNamespace.value, 'q-badge')
 );
 </script>
