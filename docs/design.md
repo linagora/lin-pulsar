@@ -436,13 +436,20 @@ Badge component for displaying entity status with i18n support.
 
 **Namespace:** `status-badge`
 
-The status badge renders different styles based on the entity's status value.
+The status badge renders different styles based on the entity's status value. A design nested under the `valueKey`
+of the badge takes precedence over the design of the value alone, so that two badges reading different keys can style
+the same value, such as `true`, differently.
 
 ```json
 {
   "status-badge": {
     "[STATUS]": {
       "q-badge": { "color": "primary", "floating": false }
+    },
+    "[VALUE_KEY]": {
+      "[STATUS]": {
+        "q-badge": { "color": "warning" }
+      }
     }
   }
 }
