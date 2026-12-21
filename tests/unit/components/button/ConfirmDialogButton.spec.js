@@ -26,7 +26,7 @@
 
 import { uiEventSubject } from '@linagora/lin-pulsar-core';
 import { shallowMount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfirmDialogButton from '../../../../src/components/button/ConfirmDialogButton.vue';
 
 const mockNotify = vi.fn();
@@ -51,17 +51,16 @@ vi.mock('@linagora/lin-pulsar-core', () => ({
   useUiDesign: () => ({ ui: () => ({}) }),
   useNunjucks: () => {
     function renderString(value, context) {
+      if (value.includes('{{ broken')) {
+        throw new Error('Template render error');
+      }
       return value
-        .replace(/\{\{ not entity\.(\w+) \}\}/g, (_, key) =>
-          String(!context.entity?.[key])
+        .replace(/\{\{ not (\w+)\.(\w+) \}\}/g, (_, root, key) =>
+          String(!context[root]?.[key])
         )
         .replace(
-          /\{\{ entity\.(\w+) \}\}/g,
-          (_, key) => context.entity?.[key] ?? ''
-        )
-        .replace(
-          /\{\{ parent\.(\w+) \}\}/g,
-          (_, key) => context.parent?.[key] ?? ''
+          /\{\{ (\w+)\.(\w+) \}\}/g,
+          (_, root, key) => context[root]?.[key] ?? ''
         );
     }
     function render(value, context) {
@@ -309,6 +308,317 @@ describe('Test component: ConfirmDialogButton', () => {
       await wrapper.vm.submit();
 
       expect(uiEventSubject.next).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Test function: awaitCompletion', () => {
+    const waitForCompletion = {
+      url: '/jobs/{{ entity.id }}/{{ response.jobId }}',
+      until: '{{ not status.running }}',
+      interval: 1000,
+      timeout: 5000,
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      // Restores the default answer, replaced by the persistent answers of these tests
+      mockRequest.mockReset();
+      mockRequest.mockImplementation(() => Promise.resolve({ data: {} }));
+    });
+
+    it('should poll the rendered status url until the job is complete, then emit emitOnCompletion', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: { jobId: 'job-1' } })
+        .mockResolvedValueOnce({ data: { running: true } })
+        .mockResolvedValueOnce({ data: { running: false } });
+      wrapper = mountComponent({
+        waitForCompletion,
+        emitOnCompletion: 'job-completed',
+      });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(mockRequest).toHaveBeenNthCalledWith(2, {
+        method: 'GET',
+        url: '/jobs/123/job-1',
+      });
+      expect(uiEventSubject.next).not.toHaveBeenCalledWith(
+        expect.objectContaining({ key: 'job-completed' })
+      );
+
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(mockRequest).toHaveBeenCalledTimes(3);
+      expect(uiEventSubject.next).toHaveBeenCalledWith({
+        key: 'job-completed',
+        data: { running: false },
+      });
+    });
+
+    it('should resolve submit before the job is complete, so that the dialog closes', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: {} })
+        .mockResolvedValue({ data: { running: true } });
+      wrapper = mountComponent({ waitForCompletion });
+
+      await expect(wrapper.vm.submit()).resolves.toBeUndefined();
+    });
+
+    it('should emit emitOnSubmit at once and emitOnCompletion once the job is complete', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: {} })
+        .mockResolvedValueOnce({ data: { running: false } });
+      wrapper = mountComponent({
+        waitForCompletion,
+        emitOnSubmit: 'job-started',
+        emitOnCompletion: 'job-completed',
+      });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(uiEventSubject.next).toHaveBeenNthCalledWith(1, {
+        key: 'job-started',
+        data: {},
+      });
+      expect(uiEventSubject.next).toHaveBeenNthCalledWith(2, {
+        key: 'job-completed',
+        data: { running: false },
+      });
+    });
+
+    it('should stop polling and notify when the job is not complete before the timeout', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: {} })
+        .mockResolvedValue({ data: { running: true } });
+      wrapper = mountComponent({
+        waitForCompletion,
+        emitOnCompletion: 'job-completed',
+      });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(10000);
+
+      // One status request at once, then one per second until the 5 s timeout
+      expect(mockRequest).toHaveBeenCalledTimes(7);
+      expect(mockNotify).toHaveBeenLastCalledWith({
+        type: 'warning',
+        message: 'completionTimeout',
+      });
+      expect(uiEventSubject.next).not.toHaveBeenCalled();
+    });
+
+    it('should keep polling after up to two consecutive failed status requests', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: {} })
+        .mockRejectedValueOnce(new Error('status error'))
+        .mockRejectedValueOnce(new Error('status error'))
+        .mockResolvedValueOnce({ data: { running: true } })
+        .mockRejectedValueOnce(new Error('status error'))
+        .mockResolvedValueOnce({ data: { running: false } });
+      wrapper = mountComponent({
+        waitForCompletion,
+        emitOnCompletion: 'job-completed',
+      });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(4000);
+
+      expect(mockRequest).toHaveBeenCalledTimes(6);
+      expect(mockNotify).not.toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'completionError' })
+      );
+      expect(uiEventSubject.next).toHaveBeenCalledWith({
+        key: 'job-completed',
+        data: { running: false },
+      });
+    });
+
+    it('should stop polling and notify after three consecutive failed status requests', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: {} })
+        .mockRejectedValue(new Error('status error'));
+      wrapper = mountComponent({
+        waitForCompletion,
+        emitOnCompletion: 'job-completed',
+      });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(mockRequest).toHaveBeenCalledTimes(4);
+      expect(mockNotify).toHaveBeenLastCalledWith({
+        type: 'negative',
+        message: 'completionError',
+      });
+      expect(uiEventSubject.next).not.toHaveBeenCalled();
+      expect(wrapper.vm.isDisabled).toBe(false);
+    });
+
+    it('should notify without polling when the status url cannot be rendered', async () => {
+      mockRequest.mockResolvedValueOnce({ data: {} });
+      wrapper = mountComponent({
+        waitForCompletion: { ...waitForCompletion, url: '{{ broken' },
+        emitOnCompletion: 'job-completed',
+      });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+      expect(mockNotify).toHaveBeenLastCalledWith({
+        type: 'negative',
+        message: 'completionError',
+      });
+      expect(wrapper.vm.isDisabled).toBe(false);
+    });
+
+    it('should disable the button while waiting, and enable it again once the job is complete', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: {} })
+        .mockResolvedValueOnce({ data: { running: true } })
+        .mockResolvedValueOnce({ data: { running: false } });
+      wrapper = mountComponent({ waitForCompletion });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(wrapper.vm.isDisabled).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(wrapper.vm.isDisabled).toBe(false);
+    });
+
+    it.each([
+      ['zero', 0],
+      ['negative', -1000],
+      ['a string', '1000'],
+    ])(
+      'should poll every 2 s by default when interval is %s',
+      async (_, interval) => {
+        mockRequest
+          .mockResolvedValueOnce({ data: {} })
+          .mockResolvedValue({ data: { running: true } });
+        wrapper = mountComponent({
+          waitForCompletion: { ...waitForCompletion, interval },
+        });
+
+        await wrapper.vm.submit();
+        await vi.advanceTimersByTimeAsync(1999);
+
+        expect(mockRequest).toHaveBeenCalledTimes(2);
+
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(mockRequest).toHaveBeenCalledTimes(3);
+      }
+    );
+
+    it.each([
+      ['zero', 0],
+      ['negative', -1],
+      ['a string', '1800000'],
+    ])(
+      'should wait 5 min by default when timeout is %s',
+      async (_, timeout) => {
+        mockRequest
+          .mockResolvedValueOnce({ data: {} })
+          .mockResolvedValue({ data: { running: true } });
+        wrapper = mountComponent({
+          waitForCompletion: { ...waitForCompletion, timeout },
+        });
+
+        await wrapper.vm.submit();
+        await vi.advanceTimersByTimeAsync(299999);
+
+        expect(mockNotify).not.toHaveBeenCalledWith(
+          expect.objectContaining({ message: 'completionTimeout' })
+        );
+
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(mockNotify).toHaveBeenLastCalledWith({
+          type: 'warning',
+          message: 'completionTimeout',
+        });
+      }
+    );
+
+    it('should stop polling once the component is unmounted', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: {} })
+        .mockResolvedValue({ data: { running: true } });
+      wrapper = mountComponent({ waitForCompletion });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(0);
+      wrapper.unmount();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(mockRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it('should stop silently when the component is unmounted during a status request', async () => {
+      let answerStatus;
+      mockRequest.mockResolvedValueOnce({ data: {} }).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerStatus = resolve;
+          })
+      );
+      wrapper = mountComponent({
+        waitForCompletion,
+        emitOnCompletion: 'job-completed',
+      });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(0);
+      mockNotify.mockClear();
+      wrapper.unmount();
+      answerStatus({ data: { running: false } });
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(mockRequest).toHaveBeenCalledTimes(2);
+      expect(uiEventSubject.next).not.toHaveBeenCalled();
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
+    it('should poll every 2 s for 5 min by default', async () => {
+      mockRequest
+        .mockResolvedValueOnce({ data: {} })
+        .mockResolvedValue({ data: { running: true } });
+      wrapper = mountComponent({
+        waitForCompletion: {
+          url: waitForCompletion.url,
+          until: waitForCompletion.until,
+        },
+      });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(300000);
+
+      // One status request at once, then one every 2 s until the 5 min timeout
+      expect(mockRequest).toHaveBeenCalledTimes(152);
+      expect(mockNotify).toHaveBeenLastCalledWith({
+        type: 'warning',
+        message: 'completionTimeout',
+      });
+    });
+
+    it('should not poll when the request fails', async () => {
+      mockRequest.mockRejectedValueOnce(new Error('request error'));
+      wrapper = mountComponent({ waitForCompletion });
+
+      await wrapper.vm.submit();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(mockRequest).toHaveBeenCalledTimes(1);
     });
   });
 

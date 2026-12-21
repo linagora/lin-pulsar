@@ -48,7 +48,7 @@ import {
   useScopedI18n,
   useUiDesign,
 } from '@linagora/lin-pulsar-core';
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import type {
   ConfirmDialogButtonOutputs,
   ConfirmDialogButtonProps,
@@ -68,6 +68,25 @@ const isAllowedByAcl = useDisplayAcl(
 );
 
 const emit = defineEmits<ConfirmDialogButtonOutputs>();
+
+/** Default delay between two status requests of `waitForCompletion`, in milliseconds. */
+const DEFAULT_COMPLETION_INTERVAL = 2000;
+
+/** Default time after which `waitForCompletion` stops waiting, in milliseconds. */
+const DEFAULT_COMPLETION_TIMEOUT = 300000;
+
+/** Number of consecutive failed status requests after which `waitForCompletion` stops waiting. */
+const MAX_COMPLETION_FAILURES = 3;
+
+/** Whether the component is unmounted: a job still waited for is no longer polled. */
+let isUnmounted = false;
+
+/** Whether the button waits for the end of the job started by its request: it stays disabled meanwhile. */
+const isWaiting = ref(false);
+
+onBeforeUnmount(() => {
+  isUnmounted = true;
+});
 
 const localI18nScope = computed(() => {
   const prefix = props.i18nScope || props.instanceId;
@@ -96,10 +115,12 @@ const templateContext = computed(() => ({
  * Whether the button is disabled: directly when `disable` is a boolean, or when it is a Nunjucks
  * template rendering to `true` with the template context.
  */
-const isDisabled = computed(() =>
-  typeof props.disable === 'string'
-    ? renderString(props.disable, templateContext.value).trim() === 'true'
-    : props.disable
+const isDisabled = computed(
+  () =>
+    isWaiting.value ||
+    (typeof props.disable === 'string'
+      ? renderString(props.disable, templateContext.value).trim() === 'true'
+      : props.disable)
 );
 
 /**
@@ -127,19 +148,22 @@ function openDialog(): void {
 /**
  * Sends the configured request once the user has confirmed, with the URL and body rendered as
  * Nunjucks templates, then notifies the user, emits the `submitted` event with the response body
- * returned by the API, and publishes `emitOnSubmit` if configured. On failure, notifies the user
- * and emits nothing. The dialog closes either way.
+ * returned by the API, publishes `emitOnSubmit` if configured, and starts waiting for the end of the job when
+ * `waitForCompletion` is configured, without waiting for it. On failure, notifies the user and emits nothing. The
+ * dialog closes either way.
  * @returns A promise that resolves when the submission handling is complete.
  */
 async function submit(): Promise<void> {
   const requestBody = render(props.body, templateContext.value);
+  let data: unknown;
 
   try {
-    const { data } = await getHttpClient().request({
+    const response = await getHttpClient().request({
       method: props.method,
       url: renderString(props.url, templateContext.value),
       data: Object.keys(requestBody).length > 0 ? requestBody : undefined,
     });
+    data = response.data;
 
     Notify({ type: 'positive', message: t('submitSuccess') });
     emit('submitted', data);
@@ -149,6 +173,98 @@ async function submit(): Promise<void> {
     }
   } catch {
     Notify({ type: 'negative', message: t('submitError') });
+    return;
+  }
+
+  // Not awaited: the dialog closes without waiting for the end of the job
+  void awaitCompletion(data);
+}
+
+/**
+ * Gives a delay of `waitForCompletion` read from the configuration, or its default when it is not a positive number.
+ * @param value - The configured delay, in milliseconds.
+ * @param defaultValue - The default delay, in milliseconds.
+ * @returns The delay to use, in milliseconds.
+ */
+function positiveDelay(value: unknown, defaultValue: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : defaultValue;
+}
+
+/**
+ * Waits for the end of the job started by the request when `waitForCompletion` is configured: requests the rendered
+ * status URL at once, then every `interval`, until the `until` template renders to `true`, then publishes
+ * `emitOnCompletion` if configured. The button stays disabled meanwhile. Notifies the user and stops when a template
+ * cannot be rendered, after three consecutive failed status requests, or when `timeout` expires, and stops silently
+ * once the component is unmounted.
+ * @param response - The body of the response to the request, given to the templates as `response`.
+ * @returns A promise that resolves when the waiting ends.
+ */
+async function awaitCompletion(response: unknown): Promise<void> {
+  const completion = props.waitForCompletion;
+  if (!completion) {
+    return;
+  }
+
+  isWaiting.value = true;
+
+  try {
+    const context = { ...templateContext.value, response };
+    const url = renderString(completion.url, context);
+    const interval = positiveDelay(
+      completion.interval,
+      DEFAULT_COMPLETION_INTERVAL
+    );
+    const deadline =
+      Date.now() +
+      positiveDelay(completion.timeout, DEFAULT_COMPLETION_TIMEOUT);
+    let failures = 0;
+
+    while (!isUnmounted) {
+      let status: unknown;
+      try {
+        ({ data: status } = await getHttpClient().request({
+          method: 'GET',
+          url,
+        }));
+        failures = 0;
+      } catch (error) {
+        // A transient error, such as a 502 during a deployment, does not end a long wait
+        failures += 1;
+        if (failures >= MAX_COMPLETION_FAILURES) {
+          throw error;
+        }
+      }
+
+      // A component unmounted during the request stops silently, as before it
+      if (isUnmounted) {
+        return;
+      }
+
+      if (
+        failures === 0 &&
+        renderString(completion.until, { ...context, status }).trim() === 'true'
+      ) {
+        if (props.emitOnCompletion) {
+          uiEventSubject.next({ key: props.emitOnCompletion, data: status });
+        }
+        return;
+      }
+
+      if (Date.now() >= deadline) {
+        Notify({ type: 'warning', message: t('completionTimeout') });
+        return;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, interval));
+    }
+  } catch {
+    if (!isUnmounted) {
+      Notify({ type: 'negative', message: t('completionError') });
+    }
+  } finally {
+    isWaiting.value = false;
   }
 }
 </script>
