@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.10](https://github.com/linagora/lin-pulsar/compare/v0.4.9...v0.4.10) (2026-12-22)
+
+
+### Bug Fixes
+
+* ignore a search with an empty input in the text, number and date filters ([0b2bf52](https://github.com/linagora/lin-pulsar/commit/0b2bf529660394d3aefd5f0a7306d28f71965c92))
+* keep one chip per filter in the smart filter ([aeb0349](https://github.com/linagora/lin-pulsar/commit/aeb0349158e60307c5221bbe1f6f44c66bc796e8))
+* send the values of every filter on the same field in the table request ([81742d2](https://github.com/linagora/lin-pulsar/commit/81742d2cff48328576557c5654cd0b0f512e51a7))
+
 ### [0.4.9](https://github.com/linagora/lin-pulsar/compare/v0.4.8...v0.4.9) (2026-12-22)
 
 
