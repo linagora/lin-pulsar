@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.9](https://github.com/linagora/lin-pulsar/compare/v0.4.8...v0.4.9) (2026-12-22)
+
+
+### Features
+
+* convert the rendered body values to the types of the form fields ([ac33e0d](https://github.com/linagora/lin-pulsar/commit/ac33e0d36c15d18f8f1df4c248dc6e44f4c1d5e5))
+
 ### [0.4.8](https://github.com/linagora/lin-pulsar/compare/v0.4.7...v0.4.8) (2026-12-22)
 
 
