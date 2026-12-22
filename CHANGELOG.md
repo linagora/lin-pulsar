@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.6](https://github.com/linagora/lin-pulsar/compare/v0.4.5...v0.4.6) (2026-12-22)
+
+
+### Features
+
+* add a lazy-loading mode to GenericTreeCard ([d822a0b](https://github.com/linagora/lin-pulsar/commit/d822a0b542cce6798919fc3cb361d318df807143))
+
 ### [0.4.5](https://github.com/linagora/lin-pulsar/compare/v0.4.4...v0.4.5) (2026-12-21)
 
 
