@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.8](https://github.com/linagora/lin-pulsar/compare/v0.4.7...v0.4.8) (2026-12-22)
+
+
+### Features
+
+* search the lazy GenericTreeCard on the server through the hierarchy paths ([46f3fe2](https://github.com/linagora/lin-pulsar/commit/46f3fe27aa4c2e6060dd53b64c4ca6303e91f868))
+
 ### [0.4.7](https://github.com/linagora/lin-pulsar/compare/v0.4.6...v0.4.7) (2026-12-22)
 
 
