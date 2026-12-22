@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.7](https://github.com/linagora/lin-pulsar/compare/v0.4.6...v0.4.7) (2026-12-22)
+
+
+### Features
+
+* label and style a StatusBadge per value key, and show a false value ([95d9a1a](https://github.com/linagora/lin-pulsar/commit/95d9a1a138ee788cef43baa32eb7faab6a1a6064))
+* wait for the end of the job started by a ConfirmDialogButton before emitting an event ([3bc86c8](https://github.com/linagora/lin-pulsar/commit/3bc86c81c92c0d69c02a99d09d8a772fef72d906))
+
 ### [0.4.6](https://github.com/linagora/lin-pulsar/compare/v0.4.5...v0.4.6) (2026-12-22)
 
 
