@@ -1,7 +1,7 @@
 # **EntityAttributeGroupedDynamicListField 🗂️**
 
 The **EntityAttributeGroupedDynamicListField** component renders one **multi-select dynamic list per item of a
-collection** held by the entity: for instance zero or more roles assigned to each team of the
+collection** held by the entity, or loaded from a route: for instance zero or more roles assigned to each team of the
 entity. Every item gets its own row, with its label and a dynamic list whose route depends on the item.
 
 It is rendered by `EntityAttributeField` for attribute definitions declaring `input: 'GroupedDynamicList'`, and
@@ -13,6 +13,7 @@ therefore works in every generic form (`GenericCreationPage`, `GenericEditionPag
 
 - Repeat a multi-select [EntityAttributeDynamicListField](EntityAttributeDynamicListField.md) for each item of a
   collection of the entity (e.g. `entity.teams`), the list varying from one entity to another
+- Or load the items from a route (`itemsRoute`), such as the relations of the structure chosen in the same creation form
 - Render the route and the option templates of each list with its item as `item`, next to `entity`
 - Store every selection in one value owned by the field: one `{ id, values }` entry per item
 - Follow the collection: an item that appears starts with an empty selection, the selection of an item that
@@ -32,23 +33,49 @@ The component accepts all props defined by `AttributeFieldProps<FieldGroupedDyna
 
 The `definition.inputSettings` object supports:
 
-| Setting          | Type                       | Required | Default  | Description                                                                                 |
-| ---------------- | -------------------------- | -------- | -------- | ------------------------------------------------------------------------------------------- |
-| `items`          | `string`                   | Yes      | -        | Dot-notation path of the collection in the entity; anything but an array is read as no item |
-| `itemKey`        | `string`                   | No       | `id`     | Property of an item identifying it, copied into the stored value                            |
-| `keyProperty`    | `string`                   | No       | `id`     | Property holding the item key in each entry of the stored value                             |
-| `valuesProperty` | `string`                   | No       | `values` | Property holding the selected values in each entry of the stored value                      |
-| `itemLabel`      | `string`                   | Yes      | -        | Nunjucks template of the item label, rendered with `{ entity, item }`                       |
-| `itemCaption`    | `string`                   | No       | -        | Nunjucks template of the item caption, rendered with `{ entity, item }`                     |
-| `field`          | `FieldDynamicListSettings` | Yes      | -        | Settings of the dynamic list of each item, always `multiple`, its templates reading `item`  |
-| `ignoreRules`    | `boolean`                  | No       | `false`  | Bypasses the validation rules of the field                                                  |
-| `disable`        | `boolean`                  | No       | `false`  | Renders the field and every list in a disabled state                                        |
+| Setting                  | Type                       | Required             | Default  | Description                                                                                                            |
+| ------------------------ | -------------------------- | -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `items`                  | `string`                   | Without `itemsRoute` | -        | Dot-notation path of the collection in the entity; anything but an array is read as no item. Ignored with `itemsRoute` |
+| `itemsRoute`             | `string`                   | No                   | -        | Route returning the items as pages, a Nunjucks template rendered with `{ entity }`                                     |
+| `itemsRouteDependencies` | `string[]`                 | No                   | `[]`     | Paths of the values `itemsRoute` needs, e.g. `["entity.structureId"]`                                                  |
+| `itemsSize`              | `number`                   | No                   | `100`    | Number of items requested per page of `itemsRoute`                                                                     |
+| `itemKey`                | `string`                   | No                   | `id`     | Property of an item identifying it, copied into the stored value                                                       |
+| `keyProperty`            | `string`                   | No                   | `id`     | Property holding the item key in each entry of the stored value                                                        |
+| `valuesProperty`         | `string`                   | No                   | `values` | Property holding the selected values in each entry of the stored value                                                 |
+| `itemLabel`              | `string`                   | Yes                  | -        | Nunjucks template of the item label, rendered with `{ entity, item }`                                                  |
+| `itemCaption`            | `string`                   | No                   | -        | Nunjucks template of the item caption, rendered with `{ entity, item }`                                                |
+| `field`                  | `FieldDynamicListSettings` | Yes                  | -        | Settings of the dynamic list of each item, always `multiple`, its templates reading `item`                             |
+| `ignoreRules`            | `boolean`                  | No                   | `false`  | Bypasses the validation rules of the field, see [Validation](#-validation)                                             |
+| `disable`                | `boolean`                  | No                   | `false`  | Renders the field and every list in a disabled state                                                                   |
 
 `field` takes every setting of [EntityAttributeDynamicListField](EntityAttributeDynamicListField.md): `route`,
 `routeDependencies`, `optionLabel`, `optionValue`, `optionDisabled`, `size`... `multiple` is always set.
 `loadOnOpen` is `true` by default, so that a form opening with many items does not send one request per item: a list
 without selection loads its first page when it is opened, while a list holding stored values loads at once, so that
 they show their labels. Set `loadOnOpen: false` to load every list when the form opens.
+
+### Items loaded from a route
+
+With `itemsRoute`, every page of the route is loaded, until `last`. The items are only displayed: they are never written
+in the entity, which only holds the stored value.
+
+- **A dependency is empty** (or the route renders empty): nothing is requested, the `empty` message is shown and the
+  stored value is emptied. Every entity value `itemsRoute` interpolates must be declared in `itemsRouteDependencies`,
+  otherwise the first render requests a malformed URL, and a field hidden by its ACL silently drops the value of the
+  entity once it is loaded, its route having changed
+- **The route changes**: its items are loaded, a load still in progress for the previous route being cancelled. The
+  previous items, their lists disabled, and the stored value stay until the new items arrive; the selections of the
+  items the new route does not return are then dropped. Until then, if any entry is stored, even with an empty
+  selection, the field fails its validation with `validation.groupedDynamicList.loading`, so that the form never sends
+  the entries of the previous route
+- **The load fails**, or a response is not a page (no `content` array): `validation.groupedDynamicList.fetchError` is
+  shown without any item, and the stored value is kept. A retry button (`retry-button` design namespace,
+  `validation.groupedDynamicList.retry` key) requests the items again, as does a change of the route or the field being
+  displayed again. When the stored entries belong to a previous route, the field fails its validation until the items
+  are loaded
+- **The field is refused by its ACL**: nothing is loaded until it is displayed, and a load in progress is cancelled.
+  While the stored selections belong to another route than the current one, the stored value is emptied, so that the form
+  never sends them
 
 ### Stored value
 
@@ -70,13 +97,15 @@ collection. With the default properties:
 - When the stored value does not match the collection (on the first render, or when the collection changes), the
   field emits the matching value; it emits nothing when it already holds one entry per item, whatever their order
 - When `items` does not resolve to an array (an entity not loaded yet, a wrong path), the stored value is left as it
-  is rather than erased
+  is rather than erased, and so it is while the items of `itemsRoute` are loading or when their load failed
+- While a dependency of `itemsRoute` is empty, nothing is emitted when no entry is stored
 - The values keep their type: a number read as a string by the dynamic list is stored as a number again
 
 A request body sends the value as is with a template reduced to one lookup, such as
 `"teamRoles": "{{ entity.teamRoles }}"` in a `FormDialogButton` body. The value needs a JSON body: a `multipart`
-form sends each entry as the string `[object Object]`. A `FormDialogButton` also needs `fillFormWithEntity: true`: the
-form data otherwise holds no `items` collection, and the field only shows its `empty` message.
+form sends each entry as the string `[object Object]`. A `FormDialogButton` also needs `fillFormWithEntity: true` when
+the dialog has no field providing the `items` collection or the values `itemsRouteDependencies` names: the form data
+otherwise does not hold them, and the field only shows its `empty` message.
 
 ### The list of each item
 
@@ -114,16 +143,19 @@ Each list is an `EntityAttributeDynamicListField` given:
 The list of each item is a field named `field` of the grouped field: like any field, it reads its keys under
 `fields.field` of the scope of the grouped field.
 
-| Key                         | Description                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------- |
-| `label`                     | Label of the field                                                                 |
-| `hint`                      | Hint of the field                                                                  |
-| `empty`                     | Message shown when the collection holds no item                                    |
-| `validation.*`              | Messages of the rules of the field                                                 |
-| `fields.field.label`        | Label of the list of each item, empty by default so the item label is not repeated |
-| `fields.field.disabledText` | Caption under the options the lists disable                                        |
-| `fields.field.noOption`     | Message of a list loaded without option, such as an item without profile           |
-| `fields.field.validation.*` | Errors of the lists (`dynamicList.fetchError`, `dynamicList.missingRoute`)         |
+| Key                                        | Description                                                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `label`                                    | Label of the field                                                                        |
+| `hint`                                     | Hint of the field                                                                         |
+| `empty`                                    | Message shown when the collection holds no item, or a dependency of `itemsRoute` is empty |
+| `validation.groupedDynamicList.fetchError` | Shown when loading the items of `itemsRoute` fails                                        |
+| `validation.groupedDynamicList.loading`    | Shown when the form is validated while the items of a new `itemsRoute` are loading        |
+| `validation.groupedDynamicList.retry`      | Label of the retry button after a failed load                                             |
+| `validation.*`                             | Messages of the rules of the field                                                        |
+| `fields.field.label`                       | Label of the list of each item, empty by default so the item label is not repeated        |
+| `fields.field.disabledText`                | Caption under the options the lists disable                                               |
+| `fields.field.noOption`                    | Message of a list loaded without option, such as an item without profile                  |
+| `fields.field.validation.*`                | Errors of the lists (`dynamicList.fetchError`, `dynamicList.missingRoute`)                |
 
 ```json
 {
@@ -133,7 +165,14 @@ The list of each item is a field named `field` of the grouped field: like any fi
         "label": "Roles",
         "hint": "Assign the roles available to each team",
         "empty": "This entity has no team",
-        "validation": { "required": "At least one role must be assigned" },
+        "validation": {
+          "required": "At least one role must be assigned",
+          "groupedDynamicList": {
+            "fetchError": "Unable to load the teams",
+            "loading": "The teams are still loading",
+            "retry": "Retry"
+          }
+        },
         "fields": {
           "field": { "disabledText": "Already assigned elsewhere" }
         }
@@ -167,6 +206,7 @@ The list of each item is a field named `field` of the grouped field: like any fi
 | `<ns>.<name>.empty`                                   | `q-item` of the empty state                                        |
 | `<ns>.<name>.empty-avatar` / `<ns>.<name>.empty-icon` | `q-item-section` (`avatar`) / `q-icon` (`info`) of the empty state |
 | `<ns>.<name>.empty-message`                           | `q-item-section` of the empty message                              |
+| `<ns>.<name>.retry-button`                            | `q-btn` loading the items of `itemsRoute` again after a failure    |
 | `<ns>.<name>.field`                                   | `q-select` of each list, and its other entries                     |
 
 ### Layout
@@ -188,10 +228,14 @@ form blocks its submission:
 
 - `required` checks **every selected value of every item, as one flat list**: it fails when no value is selected at
   all (an empty array is missing). It is not applied while the collection holds no item, since there is nothing to
-  pick from
+  pick from. While the items of `itemsRoute` are loading, or when their load failed, it checks the stored selections
+- While the stored entries belong to a previous `itemsRoute`, the field fails its validation, whatever its other rules
+  and even with `ignoreRules`. A field with `disable: true` is enabled meanwhile, and after a failed load, as Quasar
+  never validates a disabled field: the lists of its items stay disabled
 - `hasValidations` sends the stored value, `[{ id, values }]`, to the API validation, as the form sends it
 
-`ignoreRules`, as a prop or a setting, removes them.
+`ignoreRules`, as a prop or a setting, removes them, except the failure while the stored entries belong to a previous
+`itemsRoute`: it protects the data sent rather than checking the value.
 
 ---
 
@@ -231,3 +275,29 @@ form blocks its submission:
 The entity `{ teams: [{ id: 'TEAM_42', name: 'Support', code: 'SUP-01' }] }` renders one row,
 "Support" over "SUP-01", and its list loads `/api/teams/TEAM_42/roles` when it is opened. The
 field stores `[{ "teamId": "TEAM_42", "roleIds": [] }]` until roles are picked.
+
+### Items loaded from a route
+
+On a creation form, the relations of the structure chosen in another field of the same form:
+
+```json
+{
+  "name": "relationProfiles",
+  "type": "Array",
+  "required": false,
+  "hasValidations": false,
+  "input": "GroupedDynamicList",
+  "inputSettings": {
+    "itemsRoute": "/structures/{{ entity.structureId | urlencode }}/relations",
+    "itemsRouteDependencies": ["entity.structureId"],
+    "itemKey": "relationId",
+    "itemLabel": "{{ item.label }}",
+    "field": {
+      "route": "/relations/{{ item.relationId | urlencode }}/profiles",
+      "routeDependencies": ["item.relationId"],
+      "optionLabel": "{{ name }}",
+      "optionValue": "{{ id }}"
+    }
+  }
+}
+```

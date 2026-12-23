@@ -84,7 +84,8 @@ Particular cases:
   stays in the entity of the form, and it keeps it consistent: a hidden `EntityAttributeDynamicListField` or
   `EntityAttributeTreeField` still drops its selection when its route changes, and loads its options once displayed.
   A hidden `EntityAttributeGroupedDynamicListField` keeps the lists of its items, hidden too, so that each one does
-  the same, and has no validation rule.
+  the same, and has no validation rule. With `itemsRoute`, it empties its value when that route changes, and loads its
+  items once displayed.
   A hidden field only drops a value made invalid, it never introduces one: a hidden `EntityAttributeListField` writes
   its `defaultValue` once displayed, the creation form of `GenericSortableListCard` is not pre-filled with the
   `defaultValue` of a hidden field, and the attribute of a hidden `EntityAttributeTextListField` or
