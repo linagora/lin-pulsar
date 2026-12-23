@@ -445,11 +445,30 @@ export interface DynamicListFieldProps extends AttributeFieldProps<FieldDynamicL
 
 /**
  * Settings for fields assigning a multiple selection of a dynamic list to each item of a collection
- * held by the entity.
+ * held by the entity (`items`) or loaded from a route (`itemsRoute`).
  */
 export interface FieldGroupedDynamicListSettings extends FieldSettings {
-  /** Dot-notation path of the collection in the entity (e.g. `teams`). */
-  items: string;
+  /**
+   * Dot-notation path of the collection in the entity (e.g. `teams`). Required without `itemsRoute`, ignored with it.
+   */
+  items?: string;
+  /**
+   * Route returning the items as pages, all of them being loaded, rendered as a Nunjucks template with the edited
+   * entity as `entity` (e.g. "/structures/{{ entity.structureId }}/relations"). The items are only displayed, never
+   * written in the entity.
+   */
+  itemsRoute?: string;
+  /**
+   * Paths of the values `itemsRoute` needs (e.g. ["entity.structureId"]): while any is empty, nothing is requested and
+   * the stored value is emptied. Every entity value `itemsRoute` interpolates MUST be declared, otherwise the first
+   * render requests a malformed URL, and a field hidden by its ACL silently drops the value already stored on the entity.
+   */
+  itemsRouteDependencies?: string[];
+  /**
+   * Number of items requested per page of `itemsRoute`.
+   * @default 100
+   */
+  itemsSize?: number;
   /** Property of an item identifying it, copied into the stored value. Defaults to `id`. */
   itemKey?: string;
   /** Property holding the item key in each entry of the stored value. Defaults to `id`. */

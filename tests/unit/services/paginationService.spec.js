@@ -125,4 +125,27 @@ describe('Test service: paginationService', () => {
       await expect(fetchAllPages('/api/items', 5)).rejects.toThrow('boom');
     });
   });
+
+  describe('Test function: fetchAllPages, strict', () => {
+    it.each([
+      ['a plain array', [{ id: 1 }]],
+      ['an empty body', ''],
+      ['an unexpected object', { error: 'unavailable' }],
+      ['no body', undefined],
+    ])('should reject %s', async (_, data) => {
+      mockGet.mockResolvedValue({ data });
+
+      await expect(
+        fetchAllPages('/items', 10, undefined, { isStrict: true })
+      ).rejects.toThrow('/items');
+    });
+
+    it('should accept an empty page', async () => {
+      mockGet.mockResolvedValue({ data: { content: [], last: true } });
+
+      await expect(
+        fetchAllPages('/items', 10, undefined, { isStrict: true })
+      ).resolves.toEqual([]);
+    });
+  });
 });

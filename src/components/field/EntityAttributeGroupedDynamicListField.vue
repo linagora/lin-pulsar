@@ -28,6 +28,7 @@
   <!-- v8 ignore start -->
   <q-field
     v-show="isAllowedByAcl"
+    ref="fieldRef"
     :model-value="selectedValues"
     :data-cy="`field_${definition.name}`"
     class="entity-attribute-grouped-dynamic-list-field"
@@ -38,10 +39,21 @@
     :label="translateOrDefault('', 'label')"
     :hint="translateOrDefault('', 'hint')"
     :rules="rules"
+    :loading="isLoading"
+    :error="error ? true : undefined"
+    :error-message="error ?? undefined"
     no-error-icon
   >
     <template #control>
+      <q-btn
+        v-if="error"
+        v-bind="uiProps.retryButton"
+        :label="t('validation.groupedDynamicList.retry')"
+        :data-cy="`field_${definition.name}_retry`"
+        @click="retry"
+      />
       <q-list
+        v-else
         class="full-width"
         v-bind="uiProps.list"
       >
@@ -108,6 +120,7 @@
 import {
   getNestedValue,
   type LinPulsarAttributeConfiguration,
+  type LinPulsarQBtnProps,
   type LinPulsarQFieldProps,
   type LinPulsarQIconProps,
   type LinPulsarQItemLabelProps,
@@ -120,8 +133,8 @@ import {
   useScopedI18n,
   useUiDesign,
 } from '@linagora/lin-pulsar-core';
-import type { ValidationRule } from 'quasar';
-import { computed, watch } from 'vue';
+import type { QField, ValidationRule } from 'quasar';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useApiEndpointContext } from '../../composables/useApiEndpointContext';
 import type {
   AttributeFieldProps,
@@ -131,6 +144,8 @@ import type {
 } from '../../types/field';
 import EntityAttributeDynamicListField from './EntityAttributeDynamicListField.vue';
 import { useFieldDisplayAcl } from '../../composables/useFieldDisplayAcl';
+import { useTemplatedRoute } from '../../composables/useTemplatedRoute';
+import { fetchAllPages } from '../../services/paginationService';
 
 /** One item of the collection, as displayed in a row with its own dynamic list. */
 interface GroupedRow {
@@ -162,6 +177,14 @@ interface KeptRowEntity {
   entity: Record<string, unknown>;
 }
 
+/** The items loaded from a route. */
+interface LoadedItems {
+  /** The rendered route the items were loaded from. */
+  route: string;
+  /** The items of every page of the route. */
+  items: Record<string, unknown>[];
+}
+
 /** The attribute of the entity of a row holding its selection: it also names its i18n scope and ui namespace. */
 const INNER_FIELD = 'field';
 
@@ -183,7 +206,7 @@ const localI18nScope = `${props.i18nScope}.fields.${props.definition.name}`;
 const localUiNamespace = `${props.uiNamespace}.${props.definition.name}`;
 
 const { ui } = useUiDesign();
-const { translateOrDefault } = useScopedI18n(localI18nScope);
+const { translateOrDefault, t } = useScopedI18n(localI18nScope);
 const { renderString } = useNunjucks();
 
 const uiProps = {
@@ -222,6 +245,10 @@ const uiProps = {
     `${localUiNamespace}.empty-message`,
     'q-item-section'
   ),
+  retryButton: ui<LinPulsarQBtnProps>(
+    `${localUiNamespace}.retry-button`,
+    'q-btn'
+  ),
 };
 
 /** The input settings with their default values applied. */
@@ -230,6 +257,9 @@ const settings = computed(() => {
 
   return {
     items: inputSettings?.items ?? '',
+    itemsRoute: inputSettings?.itemsRoute ?? '',
+    itemsRouteDependencies: inputSettings?.itemsRouteDependencies ?? [],
+    itemsSize: inputSettings?.itemsSize ?? 100,
     itemKey: inputSettings?.itemKey ?? 'id',
     keyProperty: inputSettings?.keyProperty ?? 'id',
     valuesProperty: inputSettings?.valuesProperty ?? 'values',
@@ -241,19 +271,73 @@ const settings = computed(() => {
   };
 });
 
-const isDisabled = computed(() => settings.value.disable);
+const { renderedRoute, areRouteDependenciesSatisfied } = useTemplatedRoute(
+  () => ({ entity: props.entity }),
+  () => settings.value.itemsRoute,
+  () => settings.value.itemsRouteDependencies
+);
+
+/** The route to load the items from, empty while a dependency is empty: there is then no item. */
+const currentRoute = computed(() =>
+  areRouteDependenciesSatisfied.value ? renderedRoute.value.trim() : ''
+);
+
+/** The last items loaded: those of the previous route stay displayed while the ones of the current route load. */
+const loadedItems = shallowRef<LoadedItems | null>(null);
+/**
+ * The route the stored selections belong to: the last one whose items were loaded, or the first one rendered, null
+ * without route.
+ */
+const selectionRoute = ref<string | null>(null);
+/** Whether the stored selections belong to another route than the current one, whose items are not loaded. */
+const areSelectionsOutdated = computed(
+  () =>
+    Boolean(currentRoute.value) &&
+    selectionRoute.value !== null &&
+    selectionRoute.value !== currentRoute.value
+);
+/**
+ * Whether `itemsRoute` leaves nothing to select: a dependency is empty, or the field is hidden while its selections
+ * belong to another route, whose items it cannot load. The form then never sends the selections of another route.
+ */
+const isWithoutItems = computed(
+  () =>
+    Boolean(settings.value.itemsRoute) &&
+    (!currentRoute.value ||
+      (!isAllowedByAcl.value && areSelectionsOutdated.value))
+);
+const isLoading = ref(false);
+/** The message of a failed load of the items, null without failure. */
+const error = ref<string | null>(null);
+let abortController: AbortController | null = null;
 
 /**
- * Reads the items of the collection of an entity, none when the path does not hold an array. An
+ * Reads the collection of the items: the one of the entity, or the one loaded from `itemsRoute`.
+ * @param entity - The entity holding the collection, without `itemsRoute`.
+ * @returns The collection, anything but an array while it is unknown: an entity not loaded yet, or a
+ * route whose items are not loaded.
+ */
+function collectionOf(entity: Record<string, unknown>): unknown {
+  if (!settings.value.itemsRoute) {
+    return getNestedValue(entity, settings.value.items);
+  }
+  if (isWithoutItems.value) {
+    return [];
+  }
+  return loadedItems.value?.route === currentRoute.value
+    ? loadedItems.value.items
+    : undefined;
+}
+
+/**
+ * Reads the items of a collection, none when it is not an array. An
  * item that is not an object, has no key (`null`, `undefined` or an empty string), or whose key an
  * earlier item holds, a number and its string being the same key, is skipped: it could not be told
  * apart from another one.
- * @param entity - The entity holding the collection.
+ * @param collection - The collection.
  * @returns The items of the collection.
  */
-function itemsOf(entity: Record<string, unknown>): Record<string, unknown>[] {
-  const collection = getNestedValue(entity, settings.value.items);
-
+function itemsOf(collection: unknown): Record<string, unknown>[] {
   if (!Array.isArray(collection)) {
     return [];
   }
@@ -312,15 +396,23 @@ function entryOf(
 /**
  * Builds the value owned by the field from an entity: one entry per item of the collection, in its
  * order. A stored entry whose values are an array is kept as it is, its other properties and the type
- * of its key included; an item without such an entry gets one with an empty selection.
+ * of its key included; an item without such an entry gets one with an empty selection. While the
+ * items of `itemsRoute` are unknown, the stored entries whose values are an array are kept.
  * @param entity - The entity holding the collection and the stored value.
  * @returns The value of the field.
  */
 function valueOf(entity: Record<string, unknown>): Record<string, unknown>[] {
   const { itemKey, keyProperty, valuesProperty } = settings.value;
   const entries = storedEntriesOf(entity);
+  const collection = collectionOf(entity);
 
-  return itemsOf(entity).map((item) => {
+  if (settings.value.itemsRoute && !Array.isArray(collection)) {
+    return entries.filter((entry): entry is Record<string, unknown> =>
+      Array.isArray((entry as Record<string, unknown> | null)?.[valuesProperty])
+    );
+  }
+
+  return itemsOf(collection).map((item) => {
     const entry = entryOf(entries, String(item[itemKey]));
 
     if (entry && Array.isArray(entry[valuesProperty])) {
@@ -334,7 +426,9 @@ function valueOf(entity: Record<string, unknown>): Record<string, unknown>[] {
   });
 }
 
-const items = computed(() => itemsOf(props.entity));
+const items = computed(() =>
+  itemsOf(collectionOf(props.entity) ?? loadedItems.value?.items)
+);
 
 /** The entries of the stored value, none when it is not an array. */
 const storedEntries = computed(() => storedEntriesOf(props.entity));
@@ -371,7 +465,12 @@ const selectedValues = computed<unknown[]>((previous) => {
     : next;
 });
 
-const isEmpty = computed(() => items.value.length === 0);
+/** Whether there is no item to pick from: items still loading, or whose load failed, are unknown instead. */
+const isEmpty = computed(
+  () =>
+    items.value.length === 0 &&
+    (!settings.value.itemsRoute || Array.isArray(collectionOf(props.entity)))
+);
 
 const innerDefinition = computed<
   LinPulsarAttributeConfiguration<FieldDynamicListSettings>
@@ -387,7 +486,10 @@ const innerDefinition = computed<
     loadOnOpen: true,
     ...settings.value.field,
     multiple: true,
-    ...(settings.value.disable ? { disable: true } : {}),
+    // The items of a previous route stay displayed while the new ones load: a selection made in them could be lost.
+    ...(settings.value.disable || areSelectionsOutdated.value
+      ? { disable: true }
+      : {}),
   },
 }));
 
@@ -472,18 +574,42 @@ const rows = computed<GroupedRow[]>(() =>
 
 const apiEndpointContext = useApiEndpointContext();
 
+/** Why the form cannot be sent: it would send selections of another route. Null when nothing blocks it. */
+const blockingMessage = computed(() =>
+  areSelectionsOutdated.value && storedEntries.value.length > 0
+    ? (error.value ?? t('validation.groupedDynamicList.loading'))
+    : null
+);
+
+/**
+ * Whether the field is disabled. Quasar neither validates a disabled field nor lets its retry button be clicked: a
+ * field blocking the form or whose load failed is enabled meanwhile, the lists of its items staying disabled.
+ */
+const isDisabled = computed(
+  () =>
+    settings.value.disable &&
+    error.value === null &&
+    blockingMessage.value === null
+);
+
 /**
  * The rules of the field, carried by its `q-field` whose model is the flat list of the selected
  * values: `required` checks that list, while the API validation receives the stored value, the one
  * the form sends. A hidden field has none: its `q-field` stays mounted, and the form validates every
- * mounted field, displayed or not.
+ * mounted field, displayed or not. While the stored selections belong to another route, its only
+ * rule fails, whether the rules are ignored or not, so that the form never sends them.
  */
 const rules = computed<ValidationRule[]>(() => {
-  if (
-    props.ignoreRules ||
-    settings.value.ignoreRules ||
-    !isAllowedByAcl.value
-  ) {
+  if (!isAllowedByAcl.value) {
+    return [];
+  }
+
+  const message = blockingMessage.value;
+  if (message !== null) {
+    return [() => message];
+  }
+
+  if (props.ignoreRules || settings.value.ignoreRules) {
     return [];
   }
 
@@ -515,6 +641,15 @@ const rules = computed<ValidationRule[]>(() => {
         : rule
     ),
   ];
+});
+
+const fieldRef = ref<QField | null>(null);
+
+// Quasar keeps the error of a rule that is gone or whose message changed: it is cleared.
+watch(blockingMessage, (_message, previousMessage) => {
+  if (previousMessage !== null) {
+    fieldRef.value?.resetValidation();
+  }
 });
 
 /**
@@ -554,9 +689,13 @@ function isStored(nextValue: Record<string, unknown>[]): boolean {
 watch(
   value,
   (nextValue) => {
-    // A path that does not hold an array, such as an entity not loaded yet, says nothing about the
-    // items: the stored selections are kept rather than erased.
-    if (!Array.isArray(getNestedValue(props.entity, settings.value.items))) {
+    // A collection that is not an array, such as an entity or a route not loaded yet, says nothing
+    // about the items: the stored selections are kept rather than erased.
+    if (!Array.isArray(collectionOf(props.entity))) {
+      return;
+    }
+    // There is then only a value to empty: an untouched form is not written on mount.
+    if (isWithoutItems.value && storedEntries.value.length === 0) {
       return;
     }
     if (!isStored(nextValue)) {
@@ -565,6 +704,82 @@ watch(
   },
   { immediate: true }
 );
+
+/** Abandons the current load: its outcome is ignored. */
+function cancelLoad() {
+  abortController?.abort();
+  abortController = null;
+  isLoading.value = false;
+  error.value = null;
+}
+
+/**
+ * Loads every item of a route. A failed load leaves the items unknown: the stored value is kept.
+ * @param route - The rendered route.
+ */
+async function loadItems(route: string) {
+  cancelLoad();
+  const controller = new AbortController();
+  abortController = controller;
+  isLoading.value = true;
+
+  let loaded: LoadedItems | null = null;
+  try {
+    // Strict: read as an empty page, a response that is not one would drop every stored selection.
+    loaded = {
+      route,
+      items: await fetchAllPages(
+        route,
+        settings.value.itemsSize,
+        controller.signal,
+        { isStrict: true }
+      ),
+    };
+  } catch {
+    // The failure is reported below, unless the load was cancelled.
+  }
+
+  if (controller.signal.aborted) {
+    return;
+  }
+  isLoading.value = false;
+  loadedItems.value = loaded;
+  if (loaded) {
+    selectionRoute.value = route;
+  } else {
+    error.value = t('validation.groupedDynamicList.fetchError');
+  }
+}
+
+/** Loads again the items of the current route after a failure, which a static route cannot retrigger itself. */
+function retry() {
+  loadItems(currentRoute.value);
+}
+
+// The items follow the route. A hidden field loads nothing: its items are loaded once it is displayed,
+// after a failed load included.
+watch(
+  [currentRoute, isAllowedByAcl],
+  ([route, isAllowed], [previousRoute]) => {
+    if (route !== previousRoute || !isAllowed) {
+      cancelLoad();
+    }
+    if (isWithoutItems.value) {
+      loadedItems.value = null;
+    }
+    if (!route) {
+      selectionRoute.value = null;
+      return;
+    }
+    selectionRoute.value ??= route;
+    if (isAllowed && loadedItems.value?.route !== route) {
+      loadItems(route);
+    }
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(cancelLoad);
 
 /**
  * Stores the selection made in the dynamic list of a row, keeping the selections of the other items.
