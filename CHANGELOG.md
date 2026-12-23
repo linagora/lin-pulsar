@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.11](https://github.com/linagora/lin-pulsar/compare/v0.4.10...v0.4.11) (2026-12-23)
+
+
+### Features
+
+* load the items of the grouped dynamic list from a route ([c711ae6](https://github.com/linagora/lin-pulsar/commit/c711ae6f50dfb1efd127838746a6598b23b96c7a))
+
 ### [0.4.10](https://github.com/linagora/lin-pulsar/compare/v0.4.9...v0.4.10) (2026-12-22)
 
 
