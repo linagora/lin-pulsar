@@ -1552,9 +1552,9 @@ the field namespace.
 
 ### EntityAttributeGroupedDynamicListField
 
-One multi-select dynamic list per item of a collection of the entity, wrapped in a `q-field`. The list of each item is
-a nested `EntityAttributeDynamicListField` named `field`, whose entries (`q-select`, `q-item`, `disabled-caption`...)
-sit under `field`.
+One multi-select dynamic list per item of a collection of the entity or of a route, wrapped in a `q-field`. The list of
+each item is a nested `EntityAttributeDynamicListField` named `field`, whose entries (`q-select`, `q-item`,
+`disabled-caption`...) sit under `field`.
 
 **Namespace:** `{uiNamespace}.{FIELD_NAME}`
 
@@ -1573,6 +1573,7 @@ sit under `field`.
       "empty-avatar": { "q-item-section": {} },
       "empty-icon": { "q-icon": { "name": "info" } },
       "empty-message": { "q-item-section": {} },
+      "retry-button": { "q-btn": {} },
       "field": {
         "q-select": { "dense": true, "outlined": true }
       }

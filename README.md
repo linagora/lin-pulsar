@@ -205,7 +205,7 @@ The library organizes components by category. For each component, documentation 
 - 📋 **EntityAttributeDynamicListField** — Single or multiple selection dropdown for dynamic list attributes with lazy loading from a backend endpoint
   → Documentation is inside: [`EntityAttributeDynamicListField.md`](./docs/components/field/EntityAttributeDynamicListField.md)
 
-- 🗂️ **EntityAttributeGroupedDynamicListField** — One multi-select dynamic list per item of a collection of the entity, such as the roles of each team
+- 🗂️ **EntityAttributeGroupedDynamicListField** — One multi-select dynamic list per item of a collection of the entity or of a route, such as the roles of each team
   → Documentation is inside: [`EntityAttributeGroupedDynamicListField.md`](./docs/components/field/EntityAttributeGroupedDynamicListField.md)
 
 - 📧 **EntityAttributeEmailField** — Email attribute input with format validation and scoped translations
