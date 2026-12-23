@@ -27,19 +27,27 @@
 import type { Page } from '@linagora/lin-pulsar-core';
 import { getHttpClient } from '@linagora/lin-pulsar-core';
 
+/** The options of `fetchAllPages`. */
+interface FetchAllPagesOptions {
+  /** Whether to reject a response that is not a page, for a caller that must tell it from an empty one. */
+  isStrict?: boolean;
+}
+
 /**
  * Fetches every page of a paginated endpoint and accumulates their content. Pages are requested
  * with a plain zero-based pagination until the last one; a response without a body is treated as
- * the last page.
+ * the last page, unless `options.isStrict` is set.
  * @param url - The endpoint returning a paginated response.
  * @param size - The number of items fetched per page.
  * @param signal - An optional abort signal cancelling the remaining requests.
+ * @param options - The options of the load.
  * @returns A promise resolving to the accumulated items of every page.
  */
 export async function fetchAllPages(
   url: string,
   size: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: FetchAllPagesOptions = {}
 ): Promise<Record<string, unknown>[]> {
   const items: Record<string, unknown>[] = [];
   let page = 0;
@@ -51,6 +59,9 @@ export async function fetchAllPages(
       { params: { page, size }, signal }
     );
 
+    if (options.isStrict && !Array.isArray(response?.data?.content)) {
+      throw new Error(`The response of ${url} is not a page.`);
+    }
     items.push(...(response?.data?.content ?? []));
     isLast = response?.data?.last ?? true;
     page++;
