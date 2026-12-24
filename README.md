@@ -210,6 +210,10 @@ The library organizes components by category. For each component, documentation 
 
 - 📧 **EntityAttributeEmailField** — Email attribute input with format validation and scoped translations
   → Documentation is inside: [`EntityAttributeEmailField.md`](./docs/components/field/EntityAttributeEmailField.md)
+
+- 📞 **EntityAttributePhoneField** — Phone number attribute input formatting the number once it is typed
+  → Documentation is inside: [`EntityAttributePhoneField.md`](./docs/components/field/EntityAttributePhoneField.md)
+
 - 📎 **EntityAttributeFileField** — File attribute picker with maximum size and allowed extensions validation
   → Documentation is inside: [`EntityAttributeFileField.md`](./docs/components/field/EntityAttributeFileField.md)
 
