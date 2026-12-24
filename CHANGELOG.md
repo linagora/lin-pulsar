@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.4.12](https://github.com/linagora/lin-pulsar/compare/v0.4.11...v0.4.12) (2026-12-24)
+
+
+### Features
+
+* add the phone field ([c5eade8](https://github.com/linagora/lin-pulsar/commit/c5eade8f2bfc056d3767416d5e05d7087d2b797e))
+
 ### [0.4.11](https://github.com/linagora/lin-pulsar/compare/v0.4.10...v0.4.11) (2026-12-23)
 
 
