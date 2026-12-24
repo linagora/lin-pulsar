@@ -1364,9 +1364,9 @@ Generic page to display entity inside table.
 
 ---
 
-### EntityAttributeTextField / EntityAttributeTextAreaField / EntityAttributeNumberField
+### EntityAttributeTextField / EntityAttributeTextAreaField / EntityAttributeNumberField / EntityAttributePhoneField
 
-Number, text, textarea input fields for entity attributes.
+Number, text, textarea, phone input fields for entity attributes.
 
 **Namespace:** `{uiNamespace}` (direct, no suffix)
 

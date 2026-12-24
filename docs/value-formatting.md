@@ -13,6 +13,9 @@ interface FormatterConfiguration {
 }
 ```
 
+`EntityDetailsCard` and `EntityProfilePanel` take the same properties in their `formatters` prop, with the `field` they
+apply to.
+
 Formatters are referenced by name, never by function reference, so definitions stay serializable in the JSON module options.
 
 ## **Where it applies**
@@ -53,10 +56,11 @@ To format date values, use the `formatter` and `formatOptions` properties:
 
 ### **Supported Formatters**
 
-Currently, only the following formatter is available:
+The following formatters are available:
 
 - **`toDate`** — Formats date/datetime values using a dayjs-compatible format string from a translation key.
   (Returns an empty string when the value cannot be parsed, so malformed dates render as blank cells rather than displaying the raw value.)
+- **`toPhone`** — Formats phone numbers using the masks of a translation key (see [Phone Formatting](#phone-formatting)).
 
 The registry lives in lin-pulsar-core: adding a formatter is a lin-pulsar-core change, and it becomes available to every generic component at once. Nullish values, unknown formatter names and missing options are returned unchanged rather than throwing.
 
@@ -70,3 +74,28 @@ The registry lives in lin-pulsar-core: adding a formatter is a lin-pulsar-core c
   }
 }
 ```
+
+## **Phone Formatting**
+
+To format phone numbers, set `formatter: 'toPhone'` and provide `formatOptions` with a `formatKey` property. It resolves to
+a translation key against the **global i18n scope**, holding one mask or a list of masks:
+
+```json
+{ "formatter": "toPhone", "formatOptions": { "formatKey": "application.phoneMasks" } }
+```
+
+```json
+{
+  "application": {
+    "phoneMasks": ["0# ## ## ## ##", "+33 # ## ## ## ##", "+## ## ## ## ## ##"]
+  }
+}
+```
+
+The number is displayed with the first mask that fits it whole: `0612345678` is displayed `06 12 34 56 78`. A number that no
+mask fits (`3949`) or a value without digit (`N/C`) is displayed unchanged.
+
+A mask cannot contain `{`, `}`, `@` or `|`, which vue-i18n reads as message syntax.
+
+Use the same key as the `maskI18NKey` of the
+[`Phone` field](./components/field/EntityAttributePhoneField.md) to display the numbers as the field formats them.

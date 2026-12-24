@@ -4,7 +4,7 @@ The **EntityAttributeField** component is a dynamic field renderer responsible f
 attribute of an entity based on its definition.
 
 It acts as a **dispatcher component** that selects and loads the appropriate attribute field implementation
-(Boolean, Number, Text, TextArea, TextList, Date, List, CheckboxList, DynamicList, Email, File, Tree, GroupedDynamicList, etc.) and propagates entity updates upward.
+(Boolean, Number, Text, TextArea, TextList, Date, List, CheckboxList, DynamicList, Email, Phone, File, Tree, GroupedDynamicList, etc.) and propagates entity updates upward.
 
 ---
 
@@ -102,6 +102,7 @@ The component determines which field component to render based on
 | `TextArea`           | `EntityAttributeTextAreaField`           |
 | `TextList`           | `EntityAttributeTextListField`           |
 | `Email`              | `EntityAttributeEmailField`              |
+| `Phone`              | `EntityAttributePhoneField`              |
 | `File`               | `EntityAttributeFileField`               |
 | `Tree`               | `EntityAttributeTreeField`               |
 | `GroupedDynamicList` | `EntityAttributeGroupedDynamicListField` |
@@ -177,7 +178,7 @@ With the entity:
 }
 ```
 
-All field types (`Text`, `Number`, `Boolean`, `Date`, `List`, `CheckboxList`, `DynamicList`, `TextArea`, `TextList`, `Email`, `File`, `Tree`, `GroupedDynamicList`) support nested attributes:
+All field types (`Text`, `Number`, `Boolean`, `Date`, `List`, `CheckboxList`, `DynamicList`, `TextArea`, `TextList`, `Email`, `Phone`, `File`, `Tree`, `GroupedDynamicList`) support nested attributes:
 
 - The initial value is read from the nested path
 - Updating the value rewrites only the targeted nested property, preserving the rest of the entity structure
