@@ -146,6 +146,24 @@ export interface FieldEmailSettings extends FieldTextSettings {
 }
 
 /**
+ * Settings for input phone fields.
+ */
+export interface FieldPhoneSettings extends FieldTextSettings {
+  /**
+   * Absolute internationalization key of the masks the number is formatted with once it is typed, looked up against the
+   * **global** i18n instance (e.g. "application.phoneMasks"). The message is one mask or a list of masks, by order of
+   * preference. A mask cannot contain `{`, `}`, `@` or `|`, which vue-i18n reads as message syntax.
+   */
+  maskI18NKey?: string;
+
+  /**
+   * Masks used when `maskI18NKey` is absent or gives no mask (e.g. ["0# ## ## ## ##"]).
+   * Without any mask, the number is stored as typed.
+   */
+  masks?: string[];
+}
+
+/**
  * Settings for input file fields.
  */
 export interface FieldFileSettings extends FieldSettings {
