@@ -85,6 +85,7 @@ const fieldTypes: Record<string, Component> = {
     () => import('./EntityAttributeTextListField.vue')
   ),
   Email: defineAsyncComponent(() => import('./EntityAttributeEmailField.vue')),
+  Phone: defineAsyncComponent(() => import('./EntityAttributePhoneField.vue')),
   File: defineAsyncComponent(() => import('./EntityAttributeFileField.vue')),
   Tree: defineAsyncComponent(() => import('./EntityAttributeTreeField.vue')),
   GroupedDynamicList: defineAsyncComponent(

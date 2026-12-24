@@ -124,6 +124,10 @@ export default defineConfig({
           __dirname,
           'src/components/field/EntityAttributeEmailField.vue'
         ),
+        './EntityAttributePhoneField': resolve(
+          __dirname,
+          'src/components/field/EntityAttributePhoneField.vue'
+        ),
         './EntityAttributeFileField': resolve(
           __dirname,
           'src/components/field/EntityAttributeFileField.vue'

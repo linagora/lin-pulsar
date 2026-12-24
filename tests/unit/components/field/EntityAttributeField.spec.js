@@ -87,6 +87,7 @@ describe('Test component: EntityAttributeField', () => {
         'DynamicList',
         'TextArea',
         'Email',
+        'Phone',
         'File',
         'Tree',
         'GroupedDynamicList',
